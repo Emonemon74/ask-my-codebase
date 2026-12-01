@@ -38,7 +38,7 @@ def main() -> None:
     if job.status != "ready":
         raise SystemExit(f"indexing failed: {job.message}")
     idx = reg.get(job.id)
-    gold = [json.loads(l) for l in Path(args.gold).read_text().splitlines() if l.strip()]
+    gold = [json.loads(line) for line in Path(args.gold).read_text().splitlines() if line.strip()]
 
     table = {}
     misses = {}

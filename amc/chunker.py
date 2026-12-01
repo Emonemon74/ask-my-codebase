@@ -68,7 +68,7 @@ def _windows(path: str, lines: list[str], start_line: int = 1, kind: str = "line
     i = 0
     while i < len(lines):
         piece = lines[i : i + WINDOW]
-        if any(l.strip() for l in piece):
+        if any(ln.strip() for ln in piece):
             s = start_line + i
             out.append(Chunk(path, s, s + len(piece) - 1, kind, name, "\n".join(piece)))
         if i + WINDOW >= len(lines):
@@ -175,8 +175,8 @@ def _chunk_tree(path: str, lang: str, src: str, lines: list[str]) -> list[Chunk]
     block: list[tuple[int, str]] = []
 
     def flush():
-        if sum(1 for _, l in block if l.strip()) >= MIN_CHUNK_LINES:
-            chunks.extend(_windows(path, [l for _, l in block], block[0][0], "module", ""))
+        if sum(1 for _, ln in block if ln.strip()) >= MIN_CHUNK_LINES:
+            chunks.extend(_windows(path, [ln for _, ln in block], block[0][0], "module", ""))
         block.clear()
 
     for n, line in enumerate(lines, 1):
@@ -192,13 +192,13 @@ HEADING = re.compile(r"^#{1,4}\s+(.*)")
 
 
 def _chunk_markdown(path: str, lines: list[str]) -> list[Chunk]:
-    starts = [(i, HEADING.match(l).group(1).strip()) for i, l in enumerate(lines, 1) if HEADING.match(l)]
+    starts = [(i, m.group(1).strip()) for i, ln in enumerate(lines, 1) if (m := HEADING.match(ln))]
     if not starts or starts[0][0] != 1:
         starts.insert(0, (1, ""))
     chunks = []
     for (s, title), nxt in zip(starts, starts[1:] + [(len(lines) + 1, "")], strict=True):
         e = nxt[0] - 1
-        if any(l.strip() for l in lines[s - 1 : e]):
+        if any(ln.strip() for ln in lines[s - 1 : e]):
             chunks += _span(path, lines, s, e, "section", title)
     return chunks
 
@@ -214,7 +214,7 @@ def chunk_file(path: str, src: str) -> list[Chunk]:
     if lang:
         try:
             return _chunk_tree(path, lang, src, lines)
-        except Exception:  # noqa: BLE001 - parser missing or crashed: fall back, never fail indexing
+        except Exception:
             pass
     return _windows(path, lines)
 

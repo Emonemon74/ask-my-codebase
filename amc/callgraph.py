@@ -75,17 +75,22 @@ class Edge:
     how: str  # self | same-file | import | unique-name | ambiguous; "reference/..." = passed, not called
 
 
+def _text(node) -> str:
+    """A tree-sitter node's source text ('' when the parser has none)."""
+    return node.text.decode("utf-8", "replace") if node is not None and node.text else ""
+
+
 def _ident(node) -> tuple[str, bool, str]:
     """(callee name, is it a member call like a.b(), receiver text)."""
     if node is None:
         return "", False, ""
     if node.type in MEMBER_TYPES:
         kids = node.named_children
-        receiver = kids[0].text.decode("utf-8", "replace") if kids else ""
+        receiver = _text(kids[0]) if kids else ""
         name, _, _ = _ident(kids[-1]) if kids else ("", False, "")
         return name, True, receiver
     if node.type.endswith("identifier") or node.type in ("constant", "name"):
-        return node.text.decode("utf-8", "replace"), False, ""
+        return _text(node), False, ""
     for child in reversed(node.named_children):  # e.g. generic_type -> type_identifier
         name, member, recv = _ident(child)
         if name:
@@ -108,16 +113,16 @@ def _calls(src: str, lang: str):
                 if a.type == "keyword_argument":
                     a = a.child_by_field_name("value") or a
                 if a.type == "identifier":
-                    yield a.start_point[0] + 1, a.text.decode("utf-8", "replace"), False, "", "reference"
+                    yield a.start_point[0] + 1, _text(a), False, "", "reference"
         if n.type in CALL_TYPES:
             target = None
             for field in CALLEE_FIELDS:
                 target = n.child_by_field_name(field)
                 if target is not None:
                     break
-            if n.type == "method_invocation" and n.child_by_field_name("object") is not None:
-                obj = n.child_by_field_name("object").text.decode("utf-8", "replace")
-                yield n.start_point[0] + 1, _ident(target)[0], True, obj, "call"
+            receiver_node = n.child_by_field_name("object") if n.type == "method_invocation" else None
+            if receiver_node is not None:
+                yield n.start_point[0] + 1, _ident(target)[0], True, _text(receiver_node), "call"
             else:
                 name, member, recv = _ident(target)
                 if name:
@@ -205,7 +210,7 @@ class CallGraph:
                 continue
             try:
                 defs = list(_definitions(files[path], lang))
-            except Exception:  # noqa: BLE001 - a parser problem must not break the graph
+            except Exception:
                 continue
             for name, kind, start, end in defs:
                 if (path, name) in seen_keys:  # overloads / redefinitions: keep the first
@@ -237,7 +242,7 @@ class CallGraph:
             import_words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", imports))
             try:
                 calls = list(_calls(src, lang))
-            except Exception:  # noqa: BLE001 - a parser problem must not break indexing
+            except Exception:
                 continue
             for line, name, member, recv, kind in calls:
                 if not name or name in SKIP_NAMES or len(name) < 3:

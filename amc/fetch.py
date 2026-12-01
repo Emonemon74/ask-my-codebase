@@ -115,7 +115,10 @@ def download_files(repo: RepoRef, sha: str, client: httpx.Client) -> dict[str, s
             rel = "/".join(parts[1:])  # drop the "<repo>-<sha>/" prefix
             if not wanted(rel, member.size):
                 continue
-            raw = tar.extractfile(member).read()
+            fh = tar.extractfile(member)
+            if fh is None:
+                continue
+            raw = fh.read()
             if b"\x00" in raw[:8000]:
                 continue  # binary
             try:

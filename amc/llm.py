@@ -1,8 +1,10 @@
 """Turn search hits into a plain-English answer that cites files and lines."""
 
 import re
+from typing import Any, cast
 
 from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
 
 from .config import settings
 from .index import Hit
@@ -40,17 +42,21 @@ def build_context(hits: list[Hit]) -> str:
     return "\n\n".join(parts)
 
 
+def _typed(msgs: list[dict]) -> list[ChatCompletionMessageParam]:
+    return cast(list[ChatCompletionMessageParam], msgs)
+
+
 def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> str:
     """One chat completion; every failure becomes LLMUnavailable with a message fit for users."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
-    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+    extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_mode else {}
     try:
         r = client.chat.completions.create(
-            model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=max_tokens, **extra
+            model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
         )
-    except Exception as e:  # noqa: BLE001 - rate limits, timeouts, bad keys
+    except Exception as e:
         if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
             raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
         raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
@@ -95,9 +101,9 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200):
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
     try:
         stream = client.chat.completions.create(
-            model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=max_tokens, stream=True
+            model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True
         )
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
             raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
         raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
@@ -108,7 +114,7 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200):
             piece = event.choices[0].delta.content
             if piece:
                 yield piece
-    except Exception as e:  # noqa: BLE001 - connection dropped mid-answer
+    except Exception as e:
         raise LLMInterrupted(f"The answer was cut off ({type(e).__name__}).") from e
     finally:
         stream.close()  # stop paying for tokens if the browser went away

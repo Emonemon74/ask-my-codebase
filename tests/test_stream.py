@@ -22,7 +22,7 @@ def client(monkeypatch):
 def events(resp):
     out = []
     for block in resp.text.strip().split("\n\n"):
-        lines = dict(l.split(": ", 1) for l in block.split("\n"))
+        lines = dict(ln.split(": ", 1) for ln in block.split("\n"))
         out.append((lines["event"], json.loads(lines["data"])))
     return out
 

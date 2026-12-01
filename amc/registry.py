@@ -160,7 +160,7 @@ class Registry:
             job.status, job.message = "ready", f"{len(files)} files, {len(chunks)} pieces in {job.seconds}s"
         except FetchError as e:
             job.status, job.message = "error", str(e)
-        except Exception as e:  # noqa: BLE001 - report any failure to the user
+        except Exception as e:
             traceback.print_exc()
             job.status, job.message = "error", f"Indexing failed: {type(e).__name__}"
         finally:
