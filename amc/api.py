@@ -1,11 +1,12 @@
 """HTTP API + the one-page website."""
 
+import json
 import time
 from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import callgraph, llm, overview
@@ -125,17 +126,62 @@ def search(body: SearchReq):
     return {"repo": idx.meta, "results": llm.sources(hits, idx.meta)}
 
 
-@app.post("/api/ask")
-def ask(body: AskReq, request: Request):
-    limit(request, "ask")
+def _prepare(body: AskReq):
+    """Search + call graph for a question: everything except the AI's written answer."""
     idx = _index_for(body.repo)
     hits = idx.search(body.question, k=body.k)
     graph = callgraph.get_graph(idx)
     details = [callgraph.describe(graph, n, idx.meta, blob_url) for n in callgraph.symbols_in(graph, body.question)]
+    facts = "\n\n".join(callgraph.facts_text(d) for d in details)
+    msgs = llm.build_messages(body.question, hits, idx.meta, body.history, graph_facts=facts)
+    return idx, hits, details, msgs
+
+
+@app.post("/api/ask")
+def ask(body: AskReq, request: Request):
+    limit(request, "ask")
+    idx, hits, details, msgs = _prepare(body)
     out = {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "graph": details, "answer": None, "notice": None}
     try:
-        facts = "\n\n".join(callgraph.facts_text(d) for d in details)
-        out["answer"] = llm.answer(body.question, hits, idx.meta, body.history, graph_facts=facts)
+        out["answer"] = llm.fix_citations(llm.chat(msgs))
     except llm.LLMUnavailable as e:
         out["notice"] = str(e)
     return out
+
+
+def _sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+@app.post("/api/ask/stream")
+def ask_stream(body: AskReq, request: Request):
+    """Same as /api/ask, but as Server-Sent Events: `meta` (sources + call graph) right away,
+    then `token` pieces as the AI writes, then `done` with the full answer and timings."""
+    limit(request, "ask")
+    t0 = time.perf_counter()
+    idx, hits, details, msgs = _prepare(body)
+
+    def events():
+        yield _sse("meta", {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "graph": details,
+                            "search_ms": round((time.perf_counter() - t0) * 1000)})
+        parts, first = [], None
+        try:
+            for piece in llm.stream_chat(msgs):
+                if first is None:
+                    first = time.perf_counter()
+                parts.append(piece)
+                yield _sse("token", {"t": piece})
+        except llm.LLMUnavailable as e:
+            yield _sse("error", {"notice": str(e)})
+            return
+        except llm.LLMInterrupted as e:
+            yield _sse("error", {"notice": str(e), "partial": True})
+        end = time.perf_counter()
+        yield _sse("done", {
+            "answer": llm.fix_citations("".join(parts)),
+            "first_token_ms": round((first - t0) * 1000) if first else None,
+            "total_ms": round((end - t0) * 1000),
+        })
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

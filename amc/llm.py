@@ -23,6 +23,10 @@ class LLMUnavailable(Exception):
     pass
 
 
+class LLMInterrupted(Exception):
+    pass
+
+
 def build_context(hits: list[Hit]) -> str:
     parts, used = [], 0
     for n, h in enumerate(hits, 1):
@@ -53,8 +57,16 @@ def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> s
     return r.choices[0].message.content or ""
 
 
-def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
-           graph_facts: str = "") -> str:
+CITE_FIX = re.compile(r"【\s*(\d+)\s*(?:†[^】]*)?】")
+
+
+def fix_citations(text: str) -> str:
+    """Some models cite as 【3】 instead of [3]; normalise so the website can link them."""
+    return CITE_FIX.sub(r"[\1]", text)
+
+
+def build_messages(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
+                   graph_facts: str = "") -> list[dict]:
     msgs = [{"role": "system", "content": SYSTEM}]
     for m in (history or [])[-6:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
@@ -65,9 +77,41 @@ def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | Non
         + (f"{graph_facts}\n\n" if graph_facts else "")
         + f"Question: {question}",
     })
-    text = chat(msgs)
-    # Some models cite as 【3】 instead of [3]; normalise so the website can link them.
-    return re.sub(r"【\s*(\d+)\s*(?:†[^】]*)?】", r"[\1]", text)
+    return msgs
+
+
+def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
+           graph_facts: str = "") -> str:
+    return fix_citations(chat(build_messages(question, hits, meta, history, graph_facts)))
+
+
+def stream_chat(msgs: list[dict], max_tokens: int = 1200):
+    """Yield the answer piece by piece as the model writes it.
+
+    Errors before the first piece raise LLMUnavailable (same messages as chat());
+    errors after it raise LLMInterrupted so the caller can keep the partial answer."""
+    if not settings.llm_api_key:
+        raise LLMUnavailable("No LLM key configured; showing search results only.")
+    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
+    try:
+        stream = client.chat.completions.create(
+            model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=max_tokens, stream=True
+        )
+    except Exception as e:  # noqa: BLE001
+        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
+        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
+    try:
+        for event in stream:
+            if not event.choices:
+                continue
+            piece = event.choices[0].delta.content
+            if piece:
+                yield piece
+    except Exception as e:  # noqa: BLE001 - connection dropped mid-answer
+        raise LLMInterrupted(f"The answer was cut off ({type(e).__name__}).") from e
+    finally:
+        stream.close()  # stop paying for tokens if the browser went away
 
 
 def sources(hits: list[Hit], meta: dict) -> list[dict]:

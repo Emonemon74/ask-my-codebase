@@ -33,6 +33,14 @@ Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). 
 
 After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
 
+## Streaming answers
+
+Answers stream word by word over Server-Sent Events (`POST /api/ask/stream`). Sources and the call graph are sent **first**, before the AI starts writing, so there's something useful on screen within about half a second. Measured on THEncrypterX through Groq: sources at ~0.55 s, first words at ~1.5–1.6 s, full answer at ~2.9–3.3 s (vs. a blank wait for the whole answer before). When the free tier is slow (I've seen 14–18 s full answers), the gap is much bigger.
+
+- If the AI fails before the first word you get the sources plus a notice; if the connection drops mid-answer, the partial answer is kept and marked as cut off.
+- The upstream stream is closed if the browser goes away, so no tokens are wasted.
+- The page repaints at most once per animation frame and temporarily closes an unfinished ```` ``` ```` block so half-written code renders cleanly.
+
 ## How it works
 
 ```
@@ -105,6 +113,7 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 | `GET /api/repos/{id}/overview` | the repo tour (generated once per commit, then cached) |
 | `GET /api/repos/{id}/symbol?name=` | call graph for a function/class: callers (file + line), callees, tests, impact |
 | `POST /api/search` `{repo, query, k, mode}` | ranked pieces with GitHub links |
+| `POST /api/ask/stream` (same body) | Server-Sent Events: `meta` (sources + call graph) → `token`… → `done` (answer + `first_token_ms`, `total_ms`); `error` on failure |
 | `POST /api/ask` `{repo, question, history}` | cited answer + sources + call graph for any function named in the question (falls back to sources only if the LLM is unavailable) |
 
 ## Safety limits (public demo)
@@ -121,7 +130,7 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 uv run pytest -q
 ```
 
-Covers the call graph (every resolution rule and each wrong-edge case above), the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
+Covers streaming (event order, AI down before the first word, cut off mid-answer keeps the partial text, rate limit), the call graph (every resolution rule and each wrong-edge case above), the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
 
 ## Stack
 
