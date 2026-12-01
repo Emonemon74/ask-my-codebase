@@ -32,7 +32,7 @@ def ask(client):
 
 
 def test_streams_meta_then_tokens_then_done(client, monkeypatch):
-    monkeypatch.setattr(llm, "stream_chat", lambda msgs: iter(["It uses ", "`f` 【1】", "."]))
+    monkeypatch.setattr(llm, "stream_chat", lambda msgs, **kw: iter(["It uses ", "`f` 【1】", "."]))
     r = ask(client)
     assert r.headers["content-type"].startswith("text/event-stream")
     ev = events(r)
@@ -44,7 +44,7 @@ def test_streams_meta_then_tokens_then_done(client, monkeypatch):
 
 
 def test_ai_down_before_first_token(client, monkeypatch):
-    def down(msgs):
+    def down(msgs, **kw):
         raise llm.LLMUnavailable("The AI is busy right now (RateLimitError); showing search results only.")
         yield  # pragma: no cover - makes this a generator
 
@@ -55,7 +55,7 @@ def test_ai_down_before_first_token(client, monkeypatch):
 
 
 def test_cut_off_mid_answer_keeps_partial(client, monkeypatch):
-    def flaky(msgs):
+    def flaky(msgs, **kw):
         yield "Half an "
         raise llm.LLMInterrupted("The answer was cut off (ReadTimeout).")
 
@@ -67,8 +67,94 @@ def test_cut_off_mid_answer_keeps_partial(client, monkeypatch):
 
 
 def test_rate_limit_applies(client, monkeypatch):
-    monkeypatch.setattr(llm, "stream_chat", lambda msgs: iter(["ok"]))
+    monkeypatch.setattr(llm, "stream_chat", lambda msgs, **kw: iter(["ok"]))
     monkeypatch.setitem(api.LIMITS, "ask", (2, 600))
     assert ask(client).status_code == 200
     assert ask(client).status_code == 200
     assert ask(client).status_code == 429
+
+
+# ---- model fallback on rate limits -------------------------------------------
+class RateLimitError(Exception):  # same class name the OpenAI SDK raises
+    pass
+
+
+class BadRequestError(Exception):
+    pass
+
+
+class FakeStream(list):
+    def close(self):
+        pass
+
+
+def fake_openai(behaviour):
+    """behaviour: model name -> exception to raise, or text to return."""
+    calls = []
+
+    class Completions:
+        def create(self, model, **kw):
+            calls.append(model)
+            outcome = behaviour[model]
+            if isinstance(outcome, Exception):
+                raise outcome
+            if kw.get("stream"):
+                return FakeStream([SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=outcome))])])
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=outcome))])
+
+    class Client:
+        def __init__(self, **kw):
+            self.chat = SimpleNamespace(completions=Completions())
+
+    return Client, calls
+
+
+@pytest.fixture
+def models(monkeypatch):
+    from amc.config import settings
+
+    monkeypatch.setattr(settings, "llm_api_key", "k")
+    monkeypatch.setattr(settings, "llm_model", "big")
+    monkeypatch.setattr(settings, "llm_fallback_models", "mid, small")
+    monkeypatch.setattr(settings, "llm_tokens_per_minute", 0)
+    return settings
+
+
+def test_chat_falls_back_when_the_main_model_is_rate_limited(models, monkeypatch):
+    client, calls = fake_openai({"big": RateLimitError("daily limit"), "mid": "answer from mid", "small": "x"})
+    monkeypatch.setattr(llm, "OpenAI", client)
+    info = {}
+    assert llm.chat([{"role": "user", "content": "q"}], info=info) == "answer from mid"
+    assert calls == ["big", "mid"] and info["model"] == "mid"
+
+
+def test_other_errors_do_not_fall_back(models, monkeypatch):
+    client, calls = fake_openai({"big": BadRequestError("bad json"), "mid": "never", "small": "never"})
+    monkeypatch.setattr(llm, "OpenAI", client)
+    with pytest.raises(llm.LLMUnavailable, match="BadRequestError"):
+        llm.chat([{"role": "user", "content": "q"}])
+    assert calls == ["big"]
+
+
+def test_all_rate_limited_is_a_clear_busy_message(models, monkeypatch):
+    client, calls = fake_openai({m: RateLimitError("limit") for m in ("big", "mid", "small")})
+    monkeypatch.setattr(llm, "OpenAI", client)
+    with pytest.raises(llm.LLMUnavailable, match="busy"):
+        llm.chat([{"role": "user", "content": "q"}])
+    assert calls == ["big", "mid", "small"]
+
+
+def test_an_explicit_model_is_used_alone(models, monkeypatch):
+    client, calls = fake_openai({"judge": RateLimitError("limit"), "big": "x", "mid": "x", "small": "x"})
+    monkeypatch.setattr(llm, "OpenAI", client)
+    with pytest.raises(llm.LLMUnavailable):
+        llm.chat([{"role": "user", "content": "q"}], model="judge")
+    assert calls == ["judge"]
+
+
+def test_streaming_falls_back_and_reports_the_model(models, monkeypatch):
+    client, calls = fake_openai({"big": RateLimitError("limit"), "mid": RateLimitError("limit"), "small": "hi"})
+    monkeypatch.setattr(llm, "OpenAI", client)
+    info = {}
+    assert "".join(llm.stream_chat([{"role": "user", "content": "q"}], info=info)) == "hi"
+    assert info["model"] == "small" and calls == ["big", "mid", "small"]

@@ -70,6 +70,25 @@ class TokenPacer:
 
 _pacers: dict[str, TokenPacer] = {}  # Groq counts the token budget per model
 last_call_ms = 0.0  # duration of the most recent chat() API call, excluding any pacing wait
+last_model = ""  # which model actually answered the most recent call (the main one or a fallback)
+
+
+def _models(model: str | None) -> list[str]:
+    """An explicitly chosen model is used alone; otherwise the main model, then the fallbacks."""
+    if model:
+        return [model]
+    extra = [m.strip() for m in settings.llm_fallback_models.split(",") if m.strip()]
+    return [settings.llm_model, *[m for m in extra if m != settings.llm_model]]
+
+
+def _rate_limited(e: Exception) -> bool:
+    return type(e).__name__ == "RateLimitError"
+
+
+def _unavailable(e: Exception) -> "LLMUnavailable":
+    if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+        return LLMUnavailable("The AI key was rejected; showing search results only.")
+    return LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.")
 
 
 def estimate_tokens(msgs: list[dict], max_tokens: int) -> int:
@@ -87,26 +106,38 @@ def _typed(msgs: list[dict]) -> list[ChatCompletionMessageParam]:
     return cast(list[ChatCompletionMessageParam], msgs)
 
 
-def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False, model: str | None = None) -> str:
+def chat(
+    msgs: list[dict],
+    max_tokens: int = 1200,
+    json_mode: bool = False,
+    model: str | None = None,
+    info: dict | None = None,
+) -> str:
     """One chat completion; every failure becomes LLMUnavailable with a message fit for users."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
     extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_mode else {}
-    model = model or settings.llm_model
-    _pace(msgs, max_tokens, model)
-    global last_call_ms
-    started = time.perf_counter()
-    try:
-        r = client.chat.completions.create(
-            model=model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
-        )
-    except Exception as e:
-        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
-            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
-        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
-    last_call_ms = (time.perf_counter() - started) * 1000
-    return r.choices[0].message.content or ""
+    global last_call_ms, last_model
+    error: Exception | None = None
+    for name in _models(model):
+        _pace(msgs, max_tokens, name)
+        started = time.perf_counter()
+        try:
+            r = client.chat.completions.create(
+                model=name, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
+            )
+        except Exception as e:
+            error = e
+            if _rate_limited(e):
+                continue  # this model's budget is used up: try the next one
+            raise _unavailable(e) from e
+        last_call_ms, last_model = (time.perf_counter() - started) * 1000, name
+        if info is not None:
+            info["model"] = name  # per-call, unlike the module globals which concurrent requests share
+        return r.choices[0].message.content or ""
+    assert error is not None
+    raise _unavailable(error) from error
 
 
 CITE_FIX = re.compile(r"【\s*(\d+)\s*(?:†[^】]*)?】")
@@ -139,7 +170,7 @@ def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | Non
     return fix_citations(chat(build_messages(question, hits, meta, history, graph_facts)))
 
 
-def stream_chat(msgs: list[dict], max_tokens: int = 1200):
+def stream_chat(msgs: list[dict], max_tokens: int = 1200, info: dict | None = None):
     """Yield the answer piece by piece as the model writes it.
 
     Errors before the first piece raise LLMUnavailable (same messages as chat());
@@ -147,15 +178,27 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200):
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
-    _pace(msgs, max_tokens, settings.llm_model)
-    try:
-        stream = client.chat.completions.create(
-            model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True
-        )
-    except Exception as e:
-        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
-            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
-        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
+    global last_model
+    stream = None
+    error: Exception | None = None
+    for name in _models(None):
+        _pace(msgs, max_tokens, name)
+        try:
+            stream = client.chat.completions.create(
+                model=name, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True
+            )
+            last_model = name
+            if info is not None:
+                info["model"] = name
+            break
+        except Exception as e:
+            if _rate_limited(e):
+                error = e
+                continue
+            raise _unavailable(e) from e
+    if stream is None:
+        assert error is not None
+        raise _unavailable(error) from error
     try:
         for event in stream:
             if not event.choices:

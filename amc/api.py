@@ -198,8 +198,10 @@ def ask(body: AskReq, request: Request):
     limit(request, "ask")
     idx, hits, details, msgs = _prepare(body)
     out = {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "graph": details, "answer": None, "notice": None}
+    info: dict = {}
     try:
-        out["answer"] = llm.fix_citations(llm.chat(msgs))
+        out["answer"] = llm.fix_citations(llm.chat(msgs, info=info))
+        out["model"] = info.get("model")
     except llm.LLMUnavailable as e:
         out["notice"] = str(e)
     return out
@@ -227,9 +229,9 @@ def ask_stream(body: AskReq, request: Request):
                 "search_ms": round((time.perf_counter() - t0) * 1000),
             },
         )
-        parts, first = [], None
+        parts, first, info = [], None, {}
         try:
-            for piece in llm.stream_chat(msgs):
+            for piece in llm.stream_chat(msgs, info=info):
                 if first is None:
                     first = time.perf_counter()
                 parts.append(piece)
@@ -246,6 +248,7 @@ def ask_stream(body: AskReq, request: Request):
                 "answer": llm.fix_citations("".join(parts)),
                 "first_token_ms": round((first - t0) * 1000) if first else None,
                 "total_ms": round((end - t0) * 1000),
+                "model": info.get("model"),
             },
         )
 

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
+    # Tried in order when the main model is rate-limited (each model has its own daily/minute budget on Groq's
+    # free tier; the main model alone allows ~200k tokens/day, about 30 answers). Empty = no fallback.
+    llm_fallback_models: str = "qwen/qwen3.8-27b,openai/gpt-oss-20b"
     # Opt-in pacing for batch scripts (eval): keep estimated tokens per rolling minute under this. 0 = off.
     # Groq's free tier allows 8,000 tokens/minute; firing faster only buys rate-limit errors and back-offs.
     llm_tokens_per_minute: int = 0
