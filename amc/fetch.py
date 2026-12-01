@@ -117,8 +117,14 @@ def _headers() -> dict[str, str]:
     return h
 
 
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
 def resolve_commit(repo: RepoRef, client: httpx.Client) -> tuple[str, str]:
-    """Return (commit_sha, branch_or_ref) for the repo's requested or default ref."""
+    """Return (commit_sha, branch_or_ref) for the repo's requested or default ref.
+    A full 40-character commit hash needs no lookup, so pinned links work offline and cost no API quota."""
+    if repo.ref and FULL_SHA.match(repo.ref):
+        return repo.ref, repo.ref
     r = client.get(f"https://api.github.com/repos/{repo.slug}", headers=_headers())
     if r.status_code == 404:
         raise FetchError("Repo not found. Is it public?")

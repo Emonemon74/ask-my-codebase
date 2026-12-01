@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     max_file_kb: int = 200
     max_files: int = 4000
     max_chunks: int = 20000
+    # Retrieval options (measured in eval/README.md; off until they prove worth their cost).
+    rewrite_queries: bool = False  # AI turns the question into likely code words before searching
+    rewrite_cache: str = ""  # JSON file for cached rewrites; default data/rewrites.json
+    rerank_model: str = ""  # e.g. "Xenova/ms-marco-MiniLM-L-6-v2"; empty = no reranking
+    rerank_top: int = 15  # how many first-stage results the reranker re-scores
     max_repos: int = 40  # oldest indexed repos are deleted beyond this (keeps a public server's disk bounded)
     max_loaded_indexes: int = 4  # indexes kept in RAM at once; the rest reload from disk on demand
     max_parallel_jobs: int = 1  # indexing is CPU/RAM heavy; others wait in a queue

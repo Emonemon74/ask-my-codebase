@@ -1,0 +1,22 @@
+{
+  "fastapi-template": {
+    "url": "https://github.com/fastapi/full-stack-fastapi-template/tree/f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+    "lang": "python+typescript"
+  },
+  "itsdangerous": {
+    "url": "https://github.com/pallets/itsdangerous/tree/672971d66a2ef9f85151e53283113f33d642dabd",
+    "lang": "python"
+  },
+  "express": {
+    "url": "https://github.com/expressjs/express/tree/43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+    "lang": "javascript"
+  },
+  "chi": {
+    "url": "https://github.com/go-chi/chi/tree/c64ed7d6635f33a8b2feaff7dcfa55677023ac7d",
+    "lang": "go"
+  },
+  "click": {
+    "url": "https://github.com/pallets/click/tree/08b803cf32ceb2ae6a772c62d5da42757a897d44",
+    "lang": "python"
+  }
+}

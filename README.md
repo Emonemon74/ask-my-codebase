@@ -106,7 +106,7 @@ What the numbers changed:
 - Splitting Python with `ast` silently failed on new syntax and fell back to 60-line slices; switching to tree-sitter moved `get_current_user` to FAISS rank 1 for the login question.
 - Embedding only the first 700 characters of each piece (signature + docstring + start) roughly halved indexing time; BM25 still reads the full piece.
 
-Small question sets, so treat these as directional. Reproduce: `uv run python eval/run_eval.py` (add `--gold eval/fastapi_template_identifiers.jsonl` for the second table).
+Small question sets, so treat these as directional. Reproduce: `uv run python eval/run_modes.py` (add `--gold eval/fastapi_template_identifiers.jsonl` for the second table).
 
 ## Run it
 
