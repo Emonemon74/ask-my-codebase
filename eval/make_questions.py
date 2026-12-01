@@ -76,7 +76,7 @@ def leaks_name(question: str, name: str) -> bool:
 def ask(prompt: str) -> str | None:
     for attempt in range(4):
         try:
-            raw = llm.chat([{"role": "user", "content": prompt}], max_tokens=200, json_mode=True)
+            raw = llm.chat([{"role": "user", "content": prompt}], max_tokens=300, json_mode=True)
             return str(json.loads(raw).get("question", "")).strip() or None
         except llm.LLMUnavailable:
             time.sleep(8 * (attempt + 1))  # free-tier rate limit: wait and retry
@@ -138,6 +138,7 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
                 "question": q,
                 "gold": [{"path": n.path, "symbol": n.name}],
                 "split": split_of(q),
+                "generated_by": settings.llm_model,
             }
         )
 
@@ -179,6 +180,7 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
                 "question": q,
                 "gold": [{"path": a.path, "symbol": a.name}, {"path": b.path, "symbol": b.name}],
                 "split": split_of(q),
+                "generated_by": settings.llm_model,
             }
         )
         made += 1
