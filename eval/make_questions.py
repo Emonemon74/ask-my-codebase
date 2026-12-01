@@ -97,7 +97,7 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
 
     def code_of(n) -> str:
         lines = (files / n.path).read_text(errors="replace").splitlines()
-        return "\n".join(lines[n.start - 1 : n.end])[:2500]
+        return "\n".join(lines[n.start - 1 : n.end])[:1800]  # enough to understand it; keeps prompts small
 
     counts: dict[str, int] = {}
     for n in graph.nodes:
@@ -162,8 +162,8 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
             pairs.append((a, b))
     rng.shuffle(pairs)
     made = 0
-    for a, b in pairs:
-        if made >= n_multi + 2:
+    for attempt, (a, b) in enumerate(pairs):
+        if made >= n_multi + 2 or attempt >= (n_multi + 2) * 3:  # each try costs a paced AI call
             break
         q = ask(
             MULTI_PROMPT.format(

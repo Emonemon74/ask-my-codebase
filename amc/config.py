@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     rewrite_cache: str = ""  # JSON file for cached rewrites; default data/rewrites.json
     rerank_model: str = ""  # e.g. "Xenova/ms-marco-MiniLM-L-6-v2"; empty = no reranking
     rerank_top: int = 15  # how many first-stage results the reranker re-scores
+    rerank_fuse: bool = False  # blend the reranker's order with the first-stage order instead of replacing it
     max_repos: int = 40  # oldest indexed repos are deleted beyond this (keeps a public server's disk bounded)
     max_loaded_indexes: int = 4  # indexes kept in RAM at once; the rest reload from disk on demand
     max_parallel_jobs: int = 1  # indexing is CPU/RAM heavy; others wait in a queue

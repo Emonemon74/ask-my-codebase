@@ -30,12 +30,14 @@ def retrieve(
     rewrite: bool | None = None,
     rerank_model: str | None = None,
     rerank_top: int | None = None,
+    rerank_fuse: bool | None = None,
     allow_llm: bool = True,
 ) -> Retrieval:
     """Pass `rewrite`, `rerank_model`, `rerank_top` to override the settings (the evaluation does)."""
     rewrite = settings.rewrite_queries if rewrite is None else rewrite
     rerank_model = settings.rerank_model if rerank_model is None else rerank_model
     rerank_top = settings.rerank_top if rerank_top is None else rerank_top
+    rerank_fuse = settings.rerank_fuse if rerank_fuse is None else rerank_fuse
     ms: dict[str, float] = {}
     pool = max(k, POOL if (rewrite or rerank_model) else k)
 
@@ -55,7 +57,7 @@ def retrieve(
 
     if rerank_model:
         t = time.perf_counter()
-        hits = rerank_mod.rerank(question, hits, rerank_model, rerank_top)
+        hits = rerank_mod.rerank(question, hits, rerank_model, rerank_top, fuse=rerank_fuse)
         ms["rerank"] = (time.perf_counter() - t) * 1000
 
     return Retrieval(hits[:k], ms, rewritten)

@@ -33,13 +33,16 @@ RERANKERS = {
     "minilm12": "Xenova/ms-marco-MiniLM-L-12-v2",
     "jina-tiny": "jinaai/jina-reranker-v1-tiny-en",
     "jina-turbo": "jinaai/jina-reranker-v1-turbo-en",
+    "jina-v2": "jinaai/jina-reranker-v2-base-multilingual",
+    "bge-base": "BAAI/bge-reranker-base",
 }
 
 
 def parse_config(spec: str) -> dict:
-    """baseline | rewrite | rerank[=model[:N]] | both[=model[:N]]"""
+    """baseline | rewrite | rerank[=model[:N[:fuse]]] | both[=model[:N[:fuse]]]"""
     name, _, arg = spec.partition("=")
-    model, _, top = (arg or "minilm6").partition(":")
+    model, _, rest = (arg or "minilm6").partition(":")
+    top, _, mode = rest.partition(":")
     if name not in ("baseline", "rewrite", "rerank", "both"):
         raise SystemExit(f"unknown config {spec!r}")
     return {
@@ -47,13 +50,15 @@ def parse_config(spec: str) -> dict:
         "rewrite": name in ("rewrite", "both"),
         "rerank_model": RERANKERS.get(model, model) if name in ("rerank", "both") else "",
         "rerank_top": int(top or 15),
+        "rerank_fuse": mode == "fuse",
     }
 
 
 def load_questions(repos: list[str] | None) -> list[dict]:
     rows = []
-    legacy = HERE / "fastapi_template.jsonl"
-    if legacy.exists():
+    for legacy in (HERE / "fastapi_template.jsonl", HERE / "fastapi_template_identifiers.jsonl"):
+        if not legacy.exists():
+            continue
         for line in legacy.read_text().splitlines():
             if line.strip():
                 d = json.loads(line)
@@ -113,6 +118,7 @@ def run(questions: list[dict], cfg: dict, reg: Registry, repos_cfg: dict, allow_
             rewrite=cfg["rewrite"],
             rerank_model=cfg["rerank_model"],
             rerank_top=cfg["rerank_top"],
+            rerank_fuse=cfg["rerank_fuse"],
             allow_llm=allow_llm,
         )
         wall = (time.perf_counter() - t) * 1000

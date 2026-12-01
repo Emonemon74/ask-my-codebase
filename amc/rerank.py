@@ -23,11 +23,16 @@ def get_model(name: str):
         return _models[name]
 
 
-def rerank(question: str, hits: list[Hit], model: str, top_n: int) -> list[Hit]:
-    """Reorder the first `top_n` hits by cross-encoder score; the rest keep their order after them."""
+def rerank(question: str, hits: list[Hit], model: str, top_n: int, fuse: bool = False) -> list[Hit]:
+    """Reorder the first `top_n` hits by cross-encoder score; the rest keep their order after them.
+    With `fuse`, the new order is blended with the original one (reciprocal rank fusion) instead of replacing it."""
     head, tail = hits[:top_n], hits[top_n:]
     if len(head) < 2:
         return hits
     scores = list(get_model(model).rerank(question, [embed_text(h.chunk) for h in head]))  # type: ignore[attr-defined]
     order = sorted(range(len(head)), key=lambda i: -scores[i])
+    if fuse:
+        new_rank = {i: r for r, i in enumerate(order)}
+        blended = {i: 1 / (60 + i + 1) + 1 / (60 + new_rank[i] + 1) for i in range(len(head))}
+        order = sorted(range(len(head)), key=lambda i: -blended[i])
     return [Hit(head[i].chunk, float(scores[i]), head[i].dense_rank, head[i].keyword_rank) for i in order] + tail

@@ -165,3 +165,17 @@ def test_token_pacer_waits_when_the_minute_budget_is_used(monkeypatch):
 
 def test_estimate_tokens():
     assert llm.estimate_tokens([{"role": "user", "content": "x" * 350}], 100) == 200
+
+
+def test_rerank_fuse_blends_with_the_original_order(monkeypatch):
+    hits = [hit(n) for n in "abcd"]
+
+    class Reverse:
+        def rerank(self, q, docs):
+            return [0.1, 0.2, 0.3, 0.4][: len(docs)]  # reranker alone would give d, c, b, a
+
+    monkeypatch.setattr(rerank, "get_model", lambda name: Reverse())
+    replaced = [h.chunk.name for h in rerank.rerank("q", hits, "m", 4)]
+    fused = [h.chunk.name for h in rerank.rerank("q", hits, "m", 4, fuse=True)]
+    assert replaced == ["d", "c", "b", "a"]
+    assert fused != replaced and set(fused) == set("abcd")  # a full disagreement ties into a blend, not a flip
