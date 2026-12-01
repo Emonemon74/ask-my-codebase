@@ -5,6 +5,15 @@ Paste a public GitHub repo, ask questions about its code in plain English, and g
 > *"Where is the logged-in user checked for API requests?"*
 > → `backend/app/api/deps.py` → `get_current_user` (lines 30–46), with the code and a GitHub link.
 
+## Repo tour ("Explain this repo")
+
+Pick a repo and it first shows a one-page tour: what the project does, its stack, main parts, how it works end to end, **the 5 files to read first**, and suggested questions you can click.
+
+- **Facts first, without AI (~0.05 s):** README, folder layout, dependency manifests, entry points, and a ranking of files by how many *other source files* use the functions/classes they define. Docs and tests don't count as users, plain-word names like `encrypt` are ignored (they match ordinary words), and UI-kit folders are down-weighted.
+- **One AI call (~3 s)** turns the facts into the tour (JSON mode).
+- **Every path the AI names is checked against the real repo; invented ones are dropped** (e.g. it dropped 1 made-up path on `pallets/itsdangerous`). Tours are cached per commit; if the AI is down you get a basic map from the facts and it retries next time.
+- Also exposed to Claude Code/Cursor as the MCP tool `repo_overview`.
+
 ## How it works
 
 ```
@@ -65,7 +74,7 @@ uv run uvicorn amc.api:app --port 8020
 claude mcp add ask-my-codebase -- uv --directory /path/to/ask-my-codebase run amc-mcp
 ```
 
-Tools: `index_repo(url)`, `list_repos()`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
+Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
 
 ### API
 
@@ -74,6 +83,7 @@ Tools: `index_repo(url)`, `list_repos()`, `search_code(repo, query, k, path_pref
 | `POST /api/repos` `{url}` | start indexing → job id |
 | `GET /api/repos/{id}/status` | `downloading` / `chunking` / `embedding` (done/total) / `ready` / `error` |
 | `GET /api/repos` | indexed repos |
+| `GET /api/repos/{id}/overview` | the repo tour (generated once per commit, then cached) |
 | `POST /api/search` `{repo, query, k, mode}` | ranked pieces with GitHub links |
 | `POST /api/ask` `{repo, question, history}` | cited answer + sources (falls back to sources only if the LLM is unavailable) |
 
@@ -91,7 +101,7 @@ Tools: `index_repo(url)`, `list_repos()`, `search_code(repo, query, k, path_pref
 uv run pytest -q
 ```
 
-Covers URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
+Covers the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
 
 ## Stack
 

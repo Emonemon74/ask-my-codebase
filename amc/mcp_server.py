@@ -8,6 +8,7 @@ The client's own model writes the answer; these tools just find the right code.
 
 from mcp.server.mcpserver import MCPServer
 
+from . import overview
 from .fetch import FetchError
 from .registry import Registry, blob_url
 
@@ -42,6 +43,31 @@ def list_repos() -> str:
     if not repos:
         return "No repos indexed yet."
     return "\n".join(f"- {m['slug']} @ {m['sha'][:7]} ({m['files']} files, {m['chunks']} pieces) id={m['id']}" for m in repos)
+
+
+@mcp.tool()
+def repo_overview(repo: str) -> str:
+    """A guided tour of an indexed repo: what it does, its main parts, how it works end to end,
+    the 5 files to read first, and the most-used files. Call this before diving into a new repo."""
+    idx = registry.get(_rid(repo))
+    o = overview.get_overview(idx)
+    t = o["tour"]
+    lines = [f"# {idx.meta['slug']} @ {idx.meta['sha'][:7]}"]
+    if o["notice"]:
+        lines.append(f"(note: {o['notice']})")
+    if t["summary"]:
+        lines.append(t["summary"])
+    if t["stack"]:
+        lines.append("Stack: " + ", ".join(t["stack"]))
+    if t["parts"]:
+        lines.append("\n## Main parts\n" + "\n".join(f"- {p['path']}: {p['purpose']}" for p in t["parts"]))
+    if t["flow"]:
+        lines.append("\n## How it works\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(t["flow"], 1)))
+    lines.append("\n## Start here\n" + "\n".join(f"- {p['path']}: {p['why']}" for p in t["start_here"]))
+    keys = o["facts"]["key_files"]
+    lines.append("\n## Most-used files (by how many other files use what they define)\n"
+                 + "\n".join(f"- {k['path']} ({int(k['used_by_score'])}): {', '.join(k['defines'][:6])}" for k in keys))
+    return "\n".join(lines)
 
 
 @mcp.tool()

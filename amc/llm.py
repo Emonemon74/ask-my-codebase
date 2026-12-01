@@ -35,10 +35,24 @@ def build_context(hits: list[Hit]) -> str:
     return "\n\n".join(parts)
 
 
-def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None) -> str:
+def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> str:
+    """One chat completion; every failure becomes LLMUnavailable with a message fit for users."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
-    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=60)
+    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
+    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+    try:
+        r = client.chat.completions.create(
+            model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=max_tokens, **extra
+        )
+    except Exception as e:  # noqa: BLE001 - rate limits, timeouts, bad keys
+        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
+        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
+    return r.choices[0].message.content or ""
+
+
+def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None) -> str:
     msgs = [{"role": "system", "content": SYSTEM}]
     for m in (history or [])[-6:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
@@ -47,13 +61,7 @@ def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | Non
         "role": "user",
         "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\nQuestion: {question}",
     })
-    try:
-        r = client.chat.completions.create(model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=1200)
-    except Exception as e:  # noqa: BLE001 - rate limits, timeouts, bad keys
-        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
-            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
-        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
-    text = r.choices[0].message.content or ""
+    text = chat(msgs)
     # Some models cite as 【3】 instead of [3]; normalise so the website can link them.
     return re.sub(r"【\s*(\d+)\s*(?:†[^】]*)?】", r"[\1]", text)
 

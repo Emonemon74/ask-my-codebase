@@ -52,6 +52,18 @@
   #askbox form { max-width: 860px; margin: 0 auto; }
   .cite { color: var(--accent); cursor: pointer; font-size: 12px; vertical-align: super; }
   .hint { color: var(--muted); font-size: 13px; }
+  #tour h2 { font-size: 17px; margin: 0 0 6px; }
+  #tour h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+  #tour p { margin: 0; }
+  #tour ul, #tour ol { margin: 0; padding-left: 20px; }
+  #tour li { margin: 3px 0; }
+  #tour a { color: var(--accent); text-decoration: none; }
+  #tour a:hover { text-decoration: underline; }
+  .tag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; margin: 2px 4px 2px 0; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+  .qchip { text-align: left; }
+  .skeleton { color: var(--muted); font-size: 14px; }
 </style>
 </head>
 <body>
@@ -69,8 +81,8 @@
     <div class="chips" id="repos"></div>
   </section>
 
+  <section id="tour" class="card" hidden></section>
   <section id="chat"></section>
-  <p class="hint" id="examples" hidden>Try: <em>"Where is the user's login checked?"</em> · <em>"How does a request flow from start to end?"</em> · <em>"What does the config file control?"</em></p>
 </main>
 
 <div id="askbox">
@@ -134,10 +146,38 @@ function select(m) {
   current = m; history = [];
   $('chat').innerHTML = '';
   $('askbox').style.display = 'block';
-  $('examples').hidden = false;
+  loadTour(m);
   setStatus(`Ready: ${m.slug} (${m.files} files, ${m.chunks} code pieces). Ask a question below.`);
   [...$('repos').children].forEach(c => c.classList.toggle('active', c.textContent.startsWith(m.slug + ' @ ' + m.sha.slice(0, 7))));
   $('question').focus();
+}
+
+const link = (p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><code>${esc(p.path)}</code></a>`;
+
+async function loadTour(m) {
+  const box = $('tour');
+  box.hidden = false;
+  box.innerHTML = `<p class="skeleton">Writing a tour of ${esc(m.slug)}… (first time only, a few seconds)</p>`;
+  try {
+    const o = await api(`/api/repos/${m.id}/overview`);
+    if (!current || current.id !== m.id) return;  // user switched repo meanwhile
+    const t = o.tour;
+    let h = `<h2>Tour of ${esc(m.slug)}</h2>`;
+    if (t.summary) h += `<p>${esc(t.summary)}</p>`;
+    if (t.stack.length) h += `<div style="margin-top:8px">${t.stack.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div>`;
+    h += '<div class="grid"><div>';
+    if (t.parts.length) h += `<h3>Main parts</h3><ul>${t.parts.map(p => `<li>${link(p)}: ${esc(p.purpose)}</li>`).join('')}</ul>`;
+    if (t.flow.length) h += `<h3>How it works</h3><ol>${t.flow.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+    h += '</div><div>';
+    if (t.start_here.length) h += `<h3>Read these first</h3><ol>${t.start_here.map(p => `<li>${link(p)}: ${esc(p.why)}</li>`).join('')}</ol>`;
+    if (t.questions.length) h += `<h3>Try asking</h3><div class="chips">${t.questions.map(q => `<button class="chip qchip">${esc(q)}</button>`).join('')}</div>`;
+    h += '</div></div>';
+    if (o.notice) h += `<p class="notice" style="margin-top:10px">${esc(o.notice)}</p>`;
+    box.innerHTML = h;
+    box.querySelectorAll('.qchip').forEach(b => b.onclick = () => { $('question').value = b.textContent; $('askForm').requestSubmit(); });
+  } catch (err) {
+    box.innerHTML = `<p class="notice">Couldn't load the tour: ${esc(err.message)}</p>`;
+  }
 }
 
 $('indexForm').onsubmit = async (e) => {
@@ -166,7 +206,7 @@ $('askForm').onsubmit = async (e) => {
   e.preventDefault();
   const q = $('question').value.trim();
   if (!q || !current) return;
-  $('question').value = ''; $('askBtn').disabled = true; $('examples').hidden = true;
+  $('question').value = ''; $('askBtn').disabled = true;
   const div = document.createElement('div');
   div.className = 'msg';
   div.innerHTML = `<div class="q">${esc(q)}</div><div class="a"><span class="hint">Searching the code…</span></div>`;

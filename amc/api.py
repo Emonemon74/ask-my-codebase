@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import llm
+from . import llm, overview
 from .config import settings
 from .fetch import FetchError
 from .registry import Registry
@@ -94,6 +94,14 @@ def status(rid: str):
     if registry.resolve(rid):
         return {"id": rid, "status": "ready"}
     raise HTTPException(404, "Unknown repo")
+
+
+@app.get("/api/repos/{rid}/overview")
+def repo_overview(rid: str, request: Request, refresh: bool = False):
+    idx = _index_for(rid)
+    if refresh or not (idx.folder / "overview.json").exists():
+        limit(request, "ask")  # only generating a tour costs an AI call; cached reads are free
+    return overview.get_overview(idx, refresh=refresh)
 
 
 @app.post("/api/search")
