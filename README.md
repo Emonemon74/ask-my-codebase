@@ -14,6 +14,25 @@ Pick a repo and it first shows a one-page tour: what the project does, its stack
 - **Every path the AI names is checked against the real repo; invented ones are dropped** (e.g. it dropped 1 made-up path on `pallets/itsdangerous`). Tours are cached per commit; if the AI is down you get a basic map from the facts and it retries next time.
 - Also exposed to Claude Code/Cursor as the MCP tool `repo_overview`.
 
+## Call graph ("who calls this? what breaks if I change it?")
+
+Every function, method and class is a node; every call is an edge with the file and line it happens on. Click **Who calls this?** on any source, or ask *"What would break if I change `derive_master_key`?"*. The AI then gets the call-graph facts with the code, and the answer shows a diagram: callers → function → what it calls, plus how many definitions (and files) could be affected up to 3 call levels away, with tests counted separately.
+
+Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). A call's name is matched to a definition in this order: `self.x()` → same class; same file; a file this file **imports** (incl. multi-line imports and `dropdown-menu`-style file names); the only definition with that name; else up to 3 marked *ambiguous*. Functions passed as arguments count as uses (`Depends(get_current_user)`, `onClick={handleDone}`, base classes).
+
+**Precision first: a wrong edge is worse than a missing one.** Each rule below came from reading random samples of edges on 3 repos and finding a wrong one:
+
+| Wrong edge seen | Rule added |
+|---|---|
+| Python `Field(...)` (from `sqlmodel`) linked to a TypeScript `Field` | calls never cross language families |
+| `emails.message.Message()` linked to the project's own `Message` model | names imported from, or called on, a module that isn't in the repo are libraries, not ours |
+| GUI code linked into a fake class in a test file | real code never resolves to test files |
+| local variable `secret_key` passed as an argument linked to method `Signer.secret_key` | "passed as argument" edges only point at functions/classes |
+| `super().__init__()` linked to an unrelated class's `__init__` | dunder methods are skipped |
+| `items.append()`, `.get()`, `print()` | plain-word method calls on other objects and very common names are skipped |
+
+After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
+
 ## How it works
 
 ```
@@ -74,7 +93,7 @@ uv run uvicorn amc.api:app --port 8020
 claude mcp add ask-my-codebase -- uv --directory /path/to/ask-my-codebase run amc-mcp
 ```
 
-Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
+Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo, symbol, path)`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
 
 ### API
 
@@ -84,8 +103,9 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `search_code(re
 | `GET /api/repos/{id}/status` | `downloading` / `chunking` / `embedding` (done/total) / `ready` / `error` |
 | `GET /api/repos` | indexed repos |
 | `GET /api/repos/{id}/overview` | the repo tour (generated once per commit, then cached) |
+| `GET /api/repos/{id}/symbol?name=` | call graph for a function/class: callers (file + line), callees, tests, impact |
 | `POST /api/search` `{repo, query, k, mode}` | ranked pieces with GitHub links |
-| `POST /api/ask` `{repo, question, history}` | cited answer + sources (falls back to sources only if the LLM is unavailable) |
+| `POST /api/ask` `{repo, question, history}` | cited answer + sources + call graph for any function named in the question (falls back to sources only if the LLM is unavailable) |
 
 ## Safety limits (public demo)
 
@@ -101,7 +121,7 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `search_code(re
 uv run pytest -q
 ```
 
-Covers the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
+Covers the call graph (every resolution rule and each wrong-edge case above), the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
 
 ## Stack
 

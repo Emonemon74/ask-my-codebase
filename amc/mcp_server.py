@@ -8,7 +8,7 @@ The client's own model writes the answer; these tools just find the right code.
 
 from mcp.server.mcpserver import MCPServer
 
-from . import overview
+from . import callgraph, overview
 from .fetch import FetchError
 from .registry import Registry, blob_url
 
@@ -68,6 +68,23 @@ def repo_overview(repo: str) -> str:
     lines.append("\n## Most-used files (by how many other files use what they define)\n"
                  + "\n".join(f"- {k['path']} ({int(k['used_by_score'])}): {', '.join(k['defines'][:6])}" for k in keys))
     return "\n".join(lines)
+
+
+@mcp.tool()
+def who_calls(repo: str, symbol: str, path: str | None = None) -> str:
+    """Call graph for a function or class: who calls it (with file and line), what it calls,
+    which tests use it, and how much code could be affected if it changes (up to 3 levels).
+    Use before changing or deleting a function. Static, name-based analysis."""
+    idx = registry.get(_rid(repo))
+    graph = callgraph.get_graph(idx)
+    found = graph.find(symbol, path)
+    if not found:
+        return f"No function or class named '{symbol}' found."
+    out = [callgraph.facts_text(callgraph.describe(graph, found[0], idx.meta, blob_url))]
+    if len(found) > 1:
+        out.append("Other definitions with this name: " + ", ".join(f"{n.path}:{n.start}" for n in found[1:6])
+                   + " (pass `path` to pick one)")
+    return "\n".join(out)
 
 
 @mcp.tool()

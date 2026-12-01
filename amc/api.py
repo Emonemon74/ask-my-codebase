@@ -8,10 +8,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import llm, overview
+from . import callgraph, llm, overview
 from .config import settings
 from .fetch import FetchError
-from .registry import Registry
+from .registry import Registry, blob_url
 
 app = FastAPI(title="Ask My Codebase")
 registry = Registry()
@@ -104,6 +104,20 @@ def repo_overview(rid: str, request: Request, refresh: bool = False):
     return overview.get_overview(idx, refresh=refresh)
 
 
+@app.get("/api/repos/{rid}/symbol")
+def symbol(rid: str, name: str, path: str | None = None):
+    """Who calls `name`, what it calls, and what could break if it changes."""
+    idx = _index_for(rid)
+    graph = callgraph.get_graph(idx)
+    found = graph.find(name, path)
+    if not found:
+        raise HTTPException(404, f"No function or class named '{name}' found.")
+    return {
+        "matches": [{"name": n.name, "path": n.path, "kind": n.kind, "start": n.start} for n in found[:10]],
+        "detail": callgraph.describe(graph, found[0], idx.meta, blob_url),
+    }
+
+
 @app.post("/api/search")
 def search(body: SearchReq):
     idx = _index_for(body.repo)
@@ -116,9 +130,12 @@ def ask(body: AskReq, request: Request):
     limit(request, "ask")
     idx = _index_for(body.repo)
     hits = idx.search(body.question, k=body.k)
-    out = {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "answer": None, "notice": None}
+    graph = callgraph.get_graph(idx)
+    details = [callgraph.describe(graph, n, idx.meta, blob_url) for n in callgraph.symbols_in(graph, body.question)]
+    out = {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "graph": details, "answer": None, "notice": None}
     try:
-        out["answer"] = llm.answer(body.question, hits, idx.meta, body.history)
+        facts = "\n\n".join(callgraph.facts_text(d) for d in details)
+        out["answer"] = llm.answer(body.question, hits, idx.meta, body.history, graph_facts=facts)
     except llm.LLMUnavailable as e:
         out["notice"] = str(e)
     return out

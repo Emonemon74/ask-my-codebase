@@ -45,7 +45,10 @@
   details { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: var(--panel); }
   summary { padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
   summary .n { color: var(--muted); }
-  summary a { color: var(--accent); text-decoration: none; margin-left: auto; font-size: 13px; }
+  summary a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  summary .whocalls { margin-left: auto; }
+  summary .whocalls + a { margin-left: 10px; }
+  summary > span + a { margin-left: auto; }
   details pre { margin: 0 8px 8px; max-height: 360px; }
   .src-title { color: var(--muted); font-size: 13px; margin: 12px 0 4px; }
   #askbox { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 20px; display: none; }
@@ -64,6 +67,18 @@
   @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
   .qchip { text-align: left; }
   .skeleton { color: var(--muted); font-size: 14px; }
+  .graph { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; background: var(--panel); }
+  .graph h4 { margin: 0 0 4px; font-size: 14px; }
+  .graph .meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .graph svg { width: 100%; height: auto; display: block; }
+  .graph svg a text { fill: var(--accent); }
+  .graph svg text { fill: var(--ink); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .graph svg .sub { fill: var(--muted); font-size: 10.5px; }
+  .graph svg rect { fill: var(--code); stroke: var(--line); }
+  .graph svg rect.center { stroke: var(--accent); stroke-width: 1.5; }
+  .graph svg path { stroke: var(--muted); fill: none; stroke-width: 1; }
+  .graph svg .col { fill: var(--muted); font: 600 11px system-ui, sans-serif; letter-spacing: .04em; }
+  .whocalls { font-size: 12px; margin-left: 8px; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 400; }
 </style>
 </head>
 <body>
@@ -180,6 +195,58 @@ async function loadTour(m) {
   }
 }
 
+// ---- call graph diagram: callers -> symbol -> callees ---------------------------------
+const SHOW = 7;
+function shortPath(p) { const parts = p.split('/'); return parts.length > 2 ? '…/' + parts.slice(-2).join('/') : p; }
+function svgEsc(t) { return esc(String(t)); }
+
+function renderGraph(d) {
+  const callers = d.callers, callees = d.calls, s = d.symbol;
+  const W = 820, boxW = 230, boxH = 38, gap = 10, top = 26;
+  const colX = [10, (W - boxW) / 2, W - boxW - 10];
+  const list = (items) => items.length > SHOW ? items.slice(0, SHOW - 1).concat([{ more: items.length - SHOW + 1 }]) : items;
+  const L = list(callers), R = list(callees);
+  const rows = Math.max(L.length, R.length, 1);
+  const H = top + rows * (boxH + gap) + 6;
+  const midY = top + (rows * (boxH + gap) - gap) / 2 - boxH / 2;
+  const box = (item, x, y, center = false) => {
+    if (item.more) return `<text x="${x + 8}" y="${y + 23}" class="sub">+ ${item.more} more</text>`;
+    const label = item.name.length > 30 ? item.name.slice(0, 29) + '…' : item.name;
+    const sub = shortPath(item.path) + (item.line ? `:${item.line}` : '');
+    return `<a href="${svgEsc(item.url)}" target="_blank" rel="noopener"><title>${svgEsc(item.path)}</title>
+      <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="6" class="${center ? 'center' : ''}"/>
+      <text x="${x + 8}" y="${y + 16}">${svgEsc(label)}</text>
+      <text x="${x + 8}" y="${y + 30}" class="sub">${svgEsc(sub.length > 36 ? sub.slice(0, 35) + '…' : sub)}</text></a>`;
+  };
+  const yAt = (i, n) => top + (rows - n) * (boxH + gap) / 2 + i * (boxH + gap);
+  let g = `<text x="${colX[0]}" y="14" class="col">CALLED BY (${callers.length})</text>
+           <text x="${colX[2]}" y="14" class="col">CALLS (${callees.length})</text>`;
+  L.forEach((c, i) => { const y = yAt(i, L.length);
+    g += `<path d="M${colX[0] + boxW},${y + boxH / 2} C${colX[1] - 40},${y + boxH / 2} ${colX[0] + boxW + 40},${midY + boxH / 2} ${colX[1]},${midY + boxH / 2}" marker-end="url(#arr)"/>` + box(c, colX[0], y); });
+  R.forEach((c, i) => { const y = yAt(i, R.length);
+    g += `<path d="M${colX[1] + boxW},${midY + boxH / 2} C${colX[2] - 40},${midY + boxH / 2} ${colX[1] + boxW + 40},${y + boxH / 2} ${colX[2]},${y + boxH / 2}" marker-end="url(#arr)"/>` + box(c, colX[2], y); });
+  g += box(s, colX[1], midY, true);
+  if (!callers.length) g += `<text x="${colX[0]}" y="${midY + 23}" class="sub">no callers found</text>`;
+  if (!callees.length) g += `<text x="${colX[2]}" y="${midY + 23}" class="sub">calls nothing in this repo</text>`;
+  const imp = d.impact;
+  return `<div class="graph"><h4>Call graph: <code>${esc(s.name)}</code></h4>
+    <div class="meta">${esc(s.path)} · used by ${d.tested_by.length} test${d.tested_by.length === 1 ? '' : 's'} ·
+    changing it can affect <strong>${imp.non_test}</strong> definition${imp.non_test === 1 ? '' : 's'} in ${imp.files} file${imp.files === 1 ? '' : 's'}</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Call graph for ${svgEsc(s.name)}">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted); stroke: none"/></marker></defs>${g}</svg></div>`;
+}
+
+async function showGraph(container, name, path) {
+  const holder = document.createElement('div');
+  holder.innerHTML = '<p class="hint">Loading call graph…</p>';
+  container.appendChild(holder);
+  try {
+    const r = await api(`/api/repos/${current.id}/symbol?name=${encodeURIComponent(name)}&path=${encodeURIComponent(path)}`);
+    holder.innerHTML = renderGraph(r.detail);
+  } catch (err) { holder.innerHTML = `<p class="notice">${esc(err.message)}</p>`; }
+}
+
 $('indexForm').onsubmit = async (e) => {
   e.preventDefault();
   $('indexBtn').disabled = true;
@@ -216,13 +283,20 @@ $('askForm').onsubmit = async (e) => {
     const r = await api('/api/ask', { repo: current.id, question: q, history });
     let html = r.answer ? md(r.answer) : '';
     if (r.notice) html += `<p class="notice">${esc(r.notice)}</p>`;
+    html += (r.graph || []).map(renderGraph).join('');
     html += `<div class="src-title">Sources</div>` + r.sources.map(s => `
       <details data-n="${s.n}">
         <summary><span class="n">[${s.n}]</span><span>${esc(s.path)}:${s.start}-${s.end}${s.name ? ' · <code>' + esc(s.name) + '</code>' : ''}</span>
+        ${s.name && ['function', 'method', 'class'].includes(s.kind) ? `<button class="whocalls" data-name="${esc(s.name)}" data-path="${esc(s.path)}">Who calls this?</button>` : ''}
         <a href="${esc(s.url)}" target="_blank" rel="noopener">GitHub ↗</a></summary>
         <pre><code>${esc(s.code)}</code></pre>
       </details>`).join('');
     div.querySelector('.a').innerHTML = html;
+    div.querySelectorAll('.whocalls').forEach(b => b.onclick = (ev) => {
+      ev.preventDefault(); ev.stopPropagation();  // don't toggle the <details> the button sits in
+      const d = b.closest('details'); d.open = true; b.disabled = true;
+      showGraph(d, b.dataset.name, b.dataset.path);
+    });
     div.querySelectorAll('.cite').forEach(c => c.onclick = () => {
       const d = div.querySelector(`details[data-n="${c.dataset.n}"]`);
       if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }

@@ -12,6 +12,7 @@ SYSTEM = """You explain a codebase to a developer who is new to it.
 Answer ONLY from the code excerpts given. Each excerpt is labelled [n] with its file and lines.
 - Cite excerpts inline like [1] or [2][3] right after the claim they support.
 - Name the exact file and function, e.g. `auth/deps.py` -> `get_current_user`.
+- Call graph facts (who calls what) may also be given; use them for "who uses / what breaks" questions.
 - If the excerpts don't contain the answer, say so plainly and suggest what to search for instead.
 - Be concise: a short direct answer first, then a few bullet points if useful. Use Markdown."""
 
@@ -52,14 +53,17 @@ def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> s
     return r.choices[0].message.content or ""
 
 
-def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None) -> str:
+def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
+           graph_facts: str = "") -> str:
     msgs = [{"role": "system", "content": SYSTEM}]
     for m in (history or [])[-6:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             msgs.append({"role": m["role"], "content": m["content"][:4000]})
     msgs.append({
         "role": "user",
-        "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\nQuestion: {question}",
+        "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\n"
+        + (f"{graph_facts}\n\n" if graph_facts else "")
+        + f"Question: {question}",
     })
     text = chat(msgs)
     # Some models cite as 【3】 instead of [3]; normalise so the website can link them.
