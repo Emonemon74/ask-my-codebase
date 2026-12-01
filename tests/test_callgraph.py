@@ -106,3 +106,71 @@ def test_json_roundtrip():
 def test_import_text_multiline():
     t = _import_text("from a.b import (\n    x,\n    y,\n)\nz = 1\n")
     assert "x" in t and "y" in t and "z = 1" not in t
+
+
+INHERIT = {
+    "lib/base.py": (
+        "class Signer:\n"
+        "    def get_signature(self, v):\n        return v\n\n"
+        "    def sign(self, v):\n        return self.get_signature(v)\n\n"
+        "    def run_all(self, v):\n        return self.iter_items(v)\n\n"
+        "    def iter_items(self, v):\n        return [v]\n\n"
+        "    def load_payload(self, v):\n        return v\n\n"
+        "    def loads(self, v):\n        return self.load_payload(v)\n"
+    ),
+    "lib/timed.py": (
+        "from lib.base import Signer\n\n\n"
+        "class TimedSigner(Signer):\n"
+        "    def sign(self, v):\n        return super().sign(v) + self.get_signature(v)\n\n"
+        "    def iter_items(self, v):\n        return [v, v]\n"
+    ),
+    "lib/mixin.py": "class PayloadMixin:\n    def load_payload(self, v):\n        return v + 1\n",
+    "lib/web.py": (
+        "from lib.base import Signer\nfrom lib.mixin import PayloadMixin\n\n\n"
+        "class WebSigner(PayloadMixin, Signer):\n    pass\n"
+    ),
+}
+
+
+def inherit_edges():
+    g = CallGraph.build(INHERIT)
+    return {(g.nodes[e.src].name, g.nodes[e.dst].name): e.how for e in g.edges}
+
+
+def test_self_call_resolves_to_parent_class_method():
+    e = inherit_edges()
+    # TimedSigner has no get_signature of its own: self.get_signature() means Signer's
+    assert e[("TimedSigner.sign", "Signer.get_signature")] == "self"
+
+
+def test_super_call_goes_to_the_parent_version():
+    e = inherit_edges()
+    assert e[("TimedSigner.sign", "Signer.sign")] == "super"
+    assert ("TimedSigner.sign", "TimedSigner.sign") not in e
+
+
+def test_calls_through_the_base_class_also_reach_overrides():
+    e = inherit_edges()
+    # Signer.run_all calls self.iter_items(); a TimedSigner would run its own version instead
+    assert e[("Signer.run_all", "Signer.iter_items")] == "self"
+    assert e[("Signer.run_all", "TimedSigner.iter_items")] == "override"
+    # ... including a mixin's method in a class that combines both
+    assert e[("Signer.loads", "PayloadMixin.load_payload")] == "override"
+
+
+def test_overrides_are_not_counted_as_confident_in_impact():
+    from amc import impact
+
+    g = CallGraph.build(INHERIT)
+    changed = [g.find("iter_items", "lib/timed.py")[0]]
+    aff = {a.node.name: a for a in impact.affected_by(g, changed)}
+    assert aff["Signer.run_all"].confident is False  # reached only through a possible override
+    assert aff["Signer.run_all"].depth == 1
+
+
+def test_self_call_to_unknown_parent_method_makes_no_guess():
+    files = {
+        "a.py": "class A(Exception):\n    def go(self):\n        return self.with_traceback_thing()\n\n\nclass B:\n    def with_traceback_thing(self):\n        return 1\n"
+    }
+    g = CallGraph.build(files)
+    assert not [e for e in g.edges if g.nodes[e.src].name == "A.go"]

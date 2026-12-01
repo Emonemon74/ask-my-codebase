@@ -47,7 +47,8 @@ MEMBER_TYPES = {
     "scoped_identifier",
     "navigation_expression",
 }
-SELF_NAMES = {"self", "this", "cls", "Self", "super"}
+SELF_NAMES = {"self", "this", "cls", "Self"}
+SUPER_NAMES = {"super()", "super"}  # python super().x(), java/ts super.x()
 SKIP_NAMES = set(
     """print len str int float bool dict list set tuple range super isinstance issubclass type
 map filter zip open sorted reversed enumerate min max sum any all abs round repr hash iter next getattr setattr
@@ -71,7 +72,7 @@ def _family(path: str) -> str:
 
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-VERSION = 1  # bump when resolution rules change, so cached graphs are rebuilt
+VERSION = 2  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
@@ -191,6 +192,70 @@ def _definitions(src: str, lang: str):
     yield from walk(tree.root_node, "", False)
 
 
+def _resolve_inheritance(
+    nodes: list[Node],
+    edges: list[Edge],
+    seen: set[tuple[int, int]],
+    pending: list[tuple[int, str, str, str, int, bool]],
+) -> None:
+    """Use the class hierarchy to (1) resolve self.x() to a parent's method and super().x() to the parent's
+    version, and (2) link calls to a method with its overrides in subclasses, which may run instead."""
+    by_key = {(n.path, n.name): n.id for n in nodes}
+    bases: dict[int, list[int]] = defaultdict(list)
+    for e in edges:
+        s, d = nodes[e.src], nodes[e.dst]
+        # A reference from a class header line to another class is a base class: `class A(Base):`.
+        if s.kind == "class" and d.kind == "class" and e.how.startswith("reference/") and e.line - s.start <= 3:
+            bases[e.src].append(e.dst)
+    children: dict[int, list[int]] = defaultdict(list)
+    for c, bs in bases.items():
+        for b in bs:
+            children[b].append(c)
+
+    def walk(start: int, graph: dict[int, list[int]], limit: int = 60) -> list[int]:
+        out, seen_ids, queue = [], {start}, deque([start])
+        while queue and len(out) < limit:
+            for nxt in graph.get(queue.popleft(), []):
+                if nxt not in seen_ids:
+                    seen_ids.add(nxt)
+                    out.append(nxt)
+                    queue.append(nxt)
+        return out
+
+    def add(src: int, dst: int, line: int, how: str) -> None:
+        if src != dst and (src, dst) not in seen:
+            seen.add((src, dst))
+            edges.append(Edge(src, dst, line, how))
+
+    for caller, cls_name, path, name, line, is_super in pending:
+        cid = by_key.get((path, cls_name))
+        if cid is None:
+            continue
+        for anc in walk(cid, bases):
+            target = by_key.get((nodes[anc].path, f"{nodes[anc].name}.{name}"))
+            if target is not None:
+                add(caller, target, line, "super" if is_super else "self")
+                break
+
+    # A call that reaches Base.m may really run Sub.m (or a mixin's m): link those too, as lower-confidence "override".
+    for e in list(edges):
+        target = nodes[e.dst]
+        if target.kind != "method":
+            continue
+        cls_name, _, short = target.name.rpartition(".")
+        cid = by_key.get((target.path, cls_name))
+        if cid is None:
+            continue
+        own = {cid, *walk(cid, bases)}
+        for sub in walk(cid, children):
+            for k in (sub, *walk(sub, bases)):
+                if k in own:
+                    continue
+                other = by_key.get((nodes[k].path, f"{nodes[k].name}.{short}"))
+                if other is not None:
+                    add(e.src, other, e.line, "override")
+
+
 def _module_stem(path: str) -> str:
     p = PurePosixPath(path)
     stem = p.name.split(".")[0]  # pathSerializer.gen.ts -> pathSerializer
@@ -261,6 +326,9 @@ class CallGraph:
 
         edges: list[Edge] = []
         seen: set[tuple[int, int]] = set()
+        # self.x() / super().x() that need the class hierarchy (known only once all edges exist):
+        # (caller id, class name, path, method name, line, is_super)
+        pending: list[tuple[int, str, str, str, int, bool]] = []
         for path, src in files.items():
             lang = LANGS.get(PurePosixPath(path).suffix.lower())
             if not lang:
@@ -295,10 +363,17 @@ class CallGraph:
                     continue  # a variable called `data` passed along is not a reference to def data()
                 me = nodes[caller]
                 targets, how = [], ""
-                if member and recv in SELF_NAMES and "." in me.name:
-                    cls_prefix = me.name.rsplit(".", 1)[0] + "."
-                    targets = [i for i in cands if nodes[i].path == path and nodes[i].name.startswith(cls_prefix)]
-                    how = "self"
+                if member and (recv in SELF_NAMES or recv in SUPER_NAMES) and "." in me.name:
+                    cls_name = me.name.rsplit(".", 1)[0]
+                    is_super = recv in SUPER_NAMES
+                    if not is_super:
+                        cls_prefix = cls_name + "."
+                        targets = [i for i in cands if nodes[i].path == path and nodes[i].name.startswith(cls_prefix)]
+                        how = "self"
+                    if not targets:
+                        # Not in this class: it may be inherited (or, for super(), lives in a parent class).
+                        pending.append((caller, cls_name, path, name, line, is_super))
+                        continue
                 root = recv.split(".")[0]
                 if not targets and member and root in import_words and root not in SELF_NAMES:
                     # `security.verify_password()`: only a definition in a module named `security` fits;
@@ -328,6 +403,7 @@ class CallGraph:
                     if (caller, t) not in seen:
                         seen.add((caller, t))
                         edges.append(Edge(caller, t, line, how))
+        _resolve_inheritance(nodes, edges, seen, pending)
         return cls(nodes, edges)
 
     def to_json(self) -> str:

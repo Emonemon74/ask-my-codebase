@@ -6,13 +6,13 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import callgraph, llm, overview
+from . import callgraph, impact, llm, overview
 from .config import settings
-from .fetch import FetchError
-from .registry import Registry, blob_url
+from .fetch import FetchError, RepoRef
+from .registry import Registry, blob_url, repo_id
 
 app = FastAPI(title="Ask My Codebase")
 registry = Registry()
@@ -56,6 +56,14 @@ class AskReq(BaseModel):
     question: str = Field(min_length=2, max_length=1000)
     k: int = Field(8, ge=1, le=20)
     history: list[dict] = Field(default_factory=list, max_length=12)
+
+
+class ImpactReq(BaseModel):
+    repo: str | None = Field(None, max_length=300)  # needed with `diff`; not with `pr_url`
+    diff: str | None = Field(None, max_length=400_000)
+    pr_url: str | None = Field(None, max_length=300)
+    depth: int = Field(3, ge=1, le=5)
+    review: bool = True
 
 
 class SearchReq(BaseModel):
@@ -131,6 +139,40 @@ def symbol(rid: str, name: str = Query(min_length=1, max_length=200), path: str 
         "matches": [{"name": n.name, "path": n.path, "kind": n.kind, "start": n.start} for n in found[:10]],
         "detail": callgraph.describe(graph, found[0], idx.meta, blob_url),
     }
+
+
+@app.post("/api/impact")
+def change_impact(body: ImpactReq, request: Request):
+    """What does a change break, and which tests should run? Give a GitHub `pr_url`, or a unified `diff`
+    plus the `repo` (indexed at the commit AFTER the change). A PR whose commit isn't indexed yet starts
+    indexing and answers 202; poll /api/repos/{id}/status, then call again."""
+    pr = None
+    if body.pr_url:
+        try:
+            pr = impact.fetch_pr(body.pr_url)
+            rid = repo_id(RepoRef(pr.owner, pr.repo), pr.head_sha)
+            if not registry.resolve(rid):
+                job = registry.job(rid)
+                if job is None or job.status == "error":
+                    limit(request, "index")  # only the call that STARTS indexing counts, not re-checks while it runs
+                    job = registry.start(pr.index_url)
+                if job.status != "ready":
+                    return JSONResponse({"status": "indexing", "job": job.to_dict(), "repo_id": rid}, status_code=202)
+        except FetchError as e:
+            raise HTTPException(400, str(e)) from None
+        idx, diff = _index_for(rid), pr.diff
+    elif body.diff and body.repo:
+        idx, diff = _index_for(body.repo), body.diff
+    else:
+        raise HTTPException(422, "Send a pr_url, or a diff together with the repo it applies to.")
+    result = impact.analyse(idx, diff, depth=body.depth)
+    if body.review:
+        limit(request, "ask")
+        impact.add_review(result, diff)
+    result["repo"] = {"id": idx.meta["id"], "slug": idx.meta["slug"], "sha": idx.meta["sha"]}
+    if pr:
+        result["pr"] = {"title": pr.title, "number": pr.number, "state": pr.state, "head_sha": pr.head_sha}
+    return result
 
 
 @app.post("/api/search")

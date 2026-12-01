@@ -8,7 +8,7 @@ The client's own model writes the answer; these tools just find the right code.
 
 from mcp.server.mcpserver import MCPServer
 
-from . import callgraph, overview
+from . import callgraph, impact, overview
 from .fetch import FetchError
 from .registry import Registry, blob_url
 
@@ -94,6 +94,15 @@ def who_calls(repo: str, symbol: str, path: str | None = None) -> str:
             + " (pass `path` to pick one)"
         )
     return "\n".join(out)
+
+
+@mcp.tool()
+def change_impact(repo: str, diff: str, depth: int = 3) -> str:
+    """What could this change break, and which tests should run? Pass a unified diff (`git diff` output)
+    and the repo indexed at the commit AFTER the change. Returns changed functions with risk, the callers
+    that could be affected, and runnable test ids. Lists come from the call graph (static analysis)."""
+    idx = registry.get(_rid(repo))
+    return impact.format_text(impact.analyse(idx, diff, depth=max(1, min(depth, 5))))
 
 
 @mcp.tool()

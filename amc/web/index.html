@@ -55,6 +55,14 @@
   #askbox form { max-width: 860px; margin: 0 auto; }
   .cite { color: var(--accent); cursor: pointer; font-size: 12px; vertical-align: super; }
   .hint { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; margin-right: 6px; text-transform: uppercase; letter-spacing: .03em; }
+  .badge.high { background: #fecaca; color: #7f1d1d; } .badge.medium { background: #fde68a; color: #78350f; } .badge.low { background: #bbf7d0; color: #14532d; }
+  @media (prefers-color-scheme: dark) { .badge.high { background: #7f1d1d; color: #fecaca; } .badge.medium { background: #78350f; color: #fde68a; } .badge.low { background: #14532d; color: #bbf7d0; } }
+  #prResult h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+  #prResult ul { margin: 0; padding-left: 18px; } #prResult li { margin: 3px 0; }
+  #prResult a { color: var(--accent); text-decoration: none; }
+  #prResult .row-sub { color: var(--muted); font-size: 12.5px; }
+  .copybtn { font-size: 12px; padding: 3px 10px; float: right; }
   #tour h2 { font-size: 17px; margin: 0 0 6px; }
   #tour h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
   #tour p { margin: 0; }
@@ -94,6 +102,17 @@
     <div class="bar" id="bar"><div></div></div>
     <div class="status" id="status"></div>
     <div class="chips" id="repos"></div>
+  </section>
+
+  <section class="card" id="review">
+    <strong>Review a change</strong>
+    <span class="hint"> · paste a GitHub pull request to see what it could break and which tests to run</span>
+    <form id="prForm" style="margin-top:10px">
+      <input type="text" id="prUrl" placeholder="https://github.com/owner/repo/pull/123" autocomplete="off" required>
+      <button id="prBtn">Analyse PR</button>
+    </form>
+    <div class="status" id="prStatus"></div>
+    <div id="prResult"></div>
   </section>
 
   <section id="tour" class="card" hidden></section>
@@ -194,6 +213,77 @@ async function loadTour(m) {
     box.innerHTML = `<p class="notice">Couldn't load the tour: ${esc(err.message)}</p>`;
   }
 }
+
+// ---- change impact: review a pull request --------------------------------------------
+const gh = (o) => `<a href="${esc(o.url)}" target="_blank" rel="noopener"><code>${esc(o.name)}</code></a>`;
+const where = (o) => `<span class="row-sub">${esc(o.path)}:${o.start}</span>`;
+
+function testCommand(tests) {
+  const py = tests.filter(t => t.framework === 'pytest').map(t => t.id);
+  const other = tests.filter(t => t.framework !== 'pytest').map(t => t.id);
+  return [py.length ? 'pytest ' + py.join(' ') : '', ...other].filter(Boolean).join('\n');
+}
+
+function renderImpact(o) {
+  const s = o.summary;
+  let h = '';
+  if (o.pr) h += `<h3>${esc(o.pr.title)} <span class="row-sub">· #${o.pr.number} · ${esc(o.repo.slug)} @ ${esc(o.repo.sha.slice(0, 7))}</span></h3>`;
+  h += `<p>${s.files_changed} file${s.files_changed === 1 ? '' : 's'} changed · <strong>${s.changed_symbols}</strong> function${s.changed_symbols === 1 ? '' : 's'}/classes changed ·
+        <strong>${s.affected}</strong> other definition${s.affected === 1 ? '' : 's'} could be affected (${s.affected_confident} high-confidence) · <strong>${s.tests}</strong> test${s.tests === 1 ? '' : 's'} to run</p>`;
+  if (o.review) h += `<div class="a">${md(fixCites(o.review))}</div>`;
+  if (o.notice) h += `<p class="notice">${esc(o.notice)}</p>`;
+  if (o.changed.length) h += `<h3>Changed</h3><ul>${o.changed.slice(0, 25).map(c =>
+    `<li><span class="badge ${c.risk.level}">${c.risk.level}</span>${gh(c)} ${where(c)}${c.risk.reasons.length ? `<div class="row-sub">${esc(c.risk.reasons.join(' · '))}</div>` : ''}</li>`).join('')}</ul>` +
+    (o.changed.length > 25 ? `<p class="row-sub">+ ${o.changed.length - 25} more</p>` : '');
+  if (o.affected.length) {
+    const li = (a) => `<li>${gh(a)} ${where(a)} <span class="row-sub">· ${a.depth} level${a.depth === 1 ? '' : 's'} away via ${esc(a.via.slice().reverse().join(' ← '))}${a.confident ? '' : ' · uncertain link'}</span></li>`;
+    h += `<h3>Could be affected</h3><ul>${o.affected.slice(0, 12).map(li).join('')}</ul>`;
+    if (o.affected.length > 12) h += `<details><summary class="row-sub">Show ${o.affected.length - 12} more</summary><ul>${o.affected.slice(12).map(li).join('')}</ul></details>`;
+  }
+  h += `<h3>Tests to run</h3>`;
+  if (o.tests.length) {
+    const cmd = testCommand(o.tests);
+    h += `<button class="chip copybtn" id="copyTests">Copy</button><pre><code id="testCmd">${esc(cmd)}</code></pre>`;
+  } else h += `<p class="row-sub">No tests reach these changes through the call graph.</p>`;
+  const notes = [];
+  if (o.removed_definitions.length) notes.push(`Removed (check nothing still uses them): ${o.removed_definitions.map(esc).join(', ')}`);
+  if (o.deleted_files.length) notes.push(`Deleted files: ${o.deleted_files.map(esc).join(', ')}`);
+  if (o.module_level_only.length) notes.push(`Only top-level code changed in: ${o.module_level_only.map(esc).join(', ')}`);
+  if (o.not_analysed.length) notes.push(`Not analysed (docs, config…): ${o.not_analysed.slice(0, 8).map(esc).join(', ')}`);
+  notes.push('Static, name-based analysis: calls through callbacks or dynamic dispatch can be missing.');
+  h += `<p class="row-sub" style="margin-top:12px">${notes.join('<br>')}</p>`;
+  return h;
+}
+
+$('prForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const url = $('prUrl').value.trim();
+  $('prBtn').disabled = true; $('prResult').innerHTML = '';
+  setPr('Reading the pull request…');
+  try {
+    let r, tries = 0;
+    while (true) {
+      const resp = await fetch('/api/impact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pr_url: url }) });
+      r = await resp.json().catch(() => ({}));
+      if (resp.status === 202) {
+        const j = r.job;
+        setPr({ queued: 'Waiting for a free indexing slot…', downloading: 'Downloading the PR’s code…', chunking: 'Splitting code into pieces…', embedding: `Understanding code… ${j.done || 0}/${j.total || '?'}` }[j.status] || 'Indexing…');
+        await new Promise(res => setTimeout(res, 1500));
+        if (++tries > 200) throw new Error('Indexing is taking too long, please try again later.');
+        continue;
+      }
+      if (!resp.ok) throw new Error(typeof r.detail === 'string' ? r.detail : `Request failed (${resp.status})`);
+      break;
+    }
+    setPr('');
+    $('prResult').innerHTML = renderImpact(r);
+    const copy = $('copyTests');
+    if (copy) copy.onclick = async () => { await navigator.clipboard.writeText($('testCmd').textContent); copy.textContent = 'Copied'; };
+    loadRepos();  // the PR's commit is now an indexed repo you can ask questions about
+  } catch (err) { setPr(err.message, true); }
+  $('prBtn').disabled = false;
+};
+function setPr(text, err = false) { $('prStatus').textContent = text; $('prStatus').className = 'status' + (err ? ' err' : ''); }
 
 // ---- call graph diagram: callers -> symbol -> callees ---------------------------------
 const SHOW = 7;

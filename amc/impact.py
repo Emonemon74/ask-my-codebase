@@ -1,0 +1,469 @@
+"""Change impact: "what does this diff break, and which tests should I run?"
+
+Facts come from the call graph, never from the AI:
+1. parse the unified diff -> which lines changed in which files (new side)
+2. map each changed line to the smallest function/method/class containing it
+3. walk the call graph backwards (who calls the changed code, and who calls them...)
+4. callers inside test files -> tests to run, written as runnable commands
+5. per changed function: risk signals (callers, cross-folder use, tests, public API)
+One LLM call then explains the facts in a short review (see `review`); without an AI you
+still get every list.
+
+Static, name-based analysis: calls through callbacks, dynamic dispatch or aliases can be
+missed, and results reached only through low-confidence links are flagged `confident: false`.
+"""
+
+import re
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import PurePosixPath
+
+import httpx
+
+from . import callgraph, llm
+from .callgraph import CallGraph, Node
+from .fetch import FetchError, _headers
+from .index import RepoIndex
+from .registry import blob_url
+
+MAX_AFFECTED = 300
+MAX_PR_FILES = 300
+DIFF_CHARS_FOR_AI = 6000
+
+DEF_LINE = re.compile(
+    r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function|fn|func|struct|interface)\s+(\w+)"
+)
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+PR_URL = re.compile(r"^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
+
+
+# ------------------------------------------------------------------ 1. parse the diff
+@dataclass
+class DiffInfo:
+    changed: dict[str, set[int]] = field(default_factory=dict)  # path -> changed line numbers (new side)
+    deleted_files: list[str] = field(default_factory=list)
+    removed_defs: list[str] = field(
+        default_factory=list
+    )  # names of functions/classes whose definition line was deleted
+    text: str = ""
+
+
+def parse_diff(text: str) -> DiffInfo:
+    """Read a unified diff (`git diff` / GitHub patch). Added lines are changed lines. Code deleted from
+    inside a function marks the line just before it (that function lost code); deleting a whole definition
+    marks nothing (it's gone) and is reported in `removed_defs` instead."""
+    info = DiffInfo(text=text)
+    path: str | None = None
+    new_line = 0
+    in_hunk = False
+    removed: list[str] = []  # the current run of "-" lines
+
+    def end_removal(replaced: bool = False) -> None:
+        if not removed:
+            return
+        names = [m.group(1) for line in removed if (m := DEF_LINE.match(line))]
+        if names:
+            info.removed_defs.extend(names)
+        elif path and not replaced:  # when "+" lines follow, they mark the change themselves
+            info.changed[path].add(max(1, new_line - 1))
+        removed.clear()
+
+    for raw in text.splitlines():
+        if not raw.startswith("-"):
+            end_removal(replaced=raw.startswith("+"))
+        if raw.startswith("diff --git "):
+            path, in_hunk = None, False
+            m = re.match(r"diff --git a/(.*?) b/(.*)$", raw)
+            if m:
+                path = m.group(2)
+        elif raw.startswith("--- ") and not in_hunk:
+            continue
+        elif raw.startswith("+++ ") and not in_hunk:
+            target = raw[4:].strip()
+            if target == "/dev/null":
+                if path:
+                    info.deleted_files.append(path)
+                path = None
+            elif target.startswith("b/"):
+                path = target[2:]
+        elif (m := HUNK.match(raw)) and path:
+            new_line, in_hunk = int(m.group(3)), True
+            info.changed.setdefault(path, set())
+        elif in_hunk and path:
+            if raw.startswith("+"):
+                info.changed[path].add(new_line)
+                new_line += 1
+            elif raw.startswith("-"):
+                removed.append(raw[1:])
+            elif raw.startswith("\\"):
+                continue
+            else:  # context line
+                new_line += 1
+    end_removal()
+    return info
+
+
+# ------------------------------------------------------------------ 2. lines -> symbols
+def innermost(graph: CallGraph, by_path: dict[str, list[Node]], path: str, line: int) -> Node | None:
+    best = None
+    for n in by_path.get(path, []):
+        if n.start <= line <= n.end and (best is None or n.end - n.start < best.end - best.start):
+            best = n
+    return best
+
+
+def changed_symbols(graph: CallGraph, info: DiffInfo) -> tuple[list[Node], list[str], list[str]]:
+    """(changed definitions, files with only module-level changes, changed files we can't analyse)."""
+    by_path: dict[str, list[Node]] = {}
+    for n in graph.nodes:
+        by_path.setdefault(n.path, []).append(n)
+    found: dict[int, Node] = {}
+    module_only: list[str] = []
+    unanalysed: list[str] = []
+    for path, lines in info.changed.items():
+        if path not in by_path:
+            unanalysed.append(path)
+            continue
+        hit_def = False
+        for ln in sorted(lines):
+            node = innermost(graph, by_path, path, ln)
+            if node is None:
+                continue
+            if node.kind == "module":
+                continue
+            found[node.id] = node
+            hit_def = True
+        if not hit_def:
+            module_only.append(path)
+    return sorted(found.values(), key=lambda n: (n.path, n.start)), module_only, unanalysed
+
+
+# ------------------------------------------------------------------ 3. who is affected
+@dataclass
+class Affected:
+    node: Node
+    depth: int
+    via: list[str]  # names from the changed symbol outwards
+    confident: bool  # False when any link on the path is a guess ("ambiguous")
+
+
+def affected_by(graph: CallGraph, changed: list[Node], depth: int = 3) -> list[Affected]:
+    """Breadth-first over callers; each node is reported once, at its shortest distance."""
+    seen = {n.id for n in changed}
+    out: list[Affected] = []
+    queue = deque((n.id, 0, [n.name], True) for n in changed)
+    while queue and len(out) < MAX_AFFECTED:
+        cur, d, via, ok = queue.popleft()
+        if d >= depth:
+            continue
+        for e in graph.callers_of.get(cur, []):
+            if e.src in seen:
+                continue
+            seen.add(e.src)
+            node = graph.nodes[e.src]
+            if node.kind == "module":
+                continue  # top-level code is reported through the functions it uses, not as a caller
+            sure = ok and e.how not in ("ambiguous", "override")  # guesses and possible overrides are flagged
+            out.append(Affected(node, d + 1, [*via, node.name], sure))
+            queue.append((e.src, d + 1, [*via, node.name], sure))
+    return out
+
+
+# ------------------------------------------------------------------ 4. tests to run
+@dataclass
+class TestRef:
+    id: str  # what you'd run
+    path: str
+    name: str
+    framework: str
+    direct: bool  # the test itself was changed in this diff
+
+
+def _framework(path: str) -> str:
+    ext = PurePosixPath(path).suffix.lower()
+    return {".py": "pytest", ".go": "go", ".java": "junit", ".kt": "junit", ".rs": "cargo"}.get(
+        ext, "jest" if ext in (".ts", ".tsx", ".js", ".jsx", ".mjs") else "other"
+    )
+
+
+def test_id(node: Node) -> str:
+    fw = _framework(node.path)
+    if fw == "pytest":
+        if node.kind == "module":
+            return node.path
+        return node.path + "::" + node.name.replace(".", "::")
+    if fw == "go":
+        return f"go test ./{PurePosixPath(node.path).parent} -run '^{node.name.split('.')[-1]}$'"
+    return node.path  # jest/vitest/junit: running the file is the reliable unit
+
+
+def tests_to_run(affected: list[Affected], changed: list[Node]) -> list[TestRef]:
+    refs: dict[str, TestRef] = {}
+    for n in changed:
+        if n.is_test and n.kind != "class":
+            refs[test_id(n)] = TestRef(test_id(n), n.path, n.name, _framework(n.path), True)
+    for a in affected:
+        n = a.node
+        if n.is_test and n.kind != "class":
+            refs.setdefault(test_id(n), TestRef(test_id(n), n.path, n.name, _framework(n.path), False))
+    return sorted(refs.values(), key=lambda t: (not t.direct, t.path, t.name))
+
+
+# ------------------------------------------------------------------ 5. risk signals
+PUBLIC_MARKERS = re.compile(
+    r"@\w+\.(get|post|put|patch|delete|route|websocket|command)\b|@click\.|@app\.|@router\.|^\s*export\s|^\s*pub\s|"
+    r"@(Get|Post|Put|Delete|Request)Mapping|@(Query|Mutation)\b",
+    re.M,
+)
+
+
+def _head_lines(idx: RepoIndex, node: Node) -> str:
+    """The lines around a definition's start (decorators, `export`), to spot public entry points."""
+    f = idx.folder / "files" / node.path
+    try:
+        lines = f.read_text(errors="replace").splitlines()
+    except OSError:
+        return ""
+    return "\n".join(lines[max(0, node.start - 3) : node.start + 1])
+
+
+def risk_for(graph: CallGraph, idx: RepoIndex, node: Node, tests_reaching: set[int]) -> dict:
+    callers = [graph.nodes[e.src] for e in graph.callers_of.get(node.id, [])]
+    real = [c for c in callers if not c.is_test and c.kind != "module"]
+    top = node.path.split("/")[0] if "/" in node.path else ""
+    other_dirs = sorted({c.path.split("/")[0] for c in real if "/" in c.path and c.path.split("/")[0] != top})
+    public = bool(PUBLIC_MARKERS.search(_head_lines(idx, node))) or (
+        node.path.endswith(".py") and not node.name.split(".")[-1].startswith("_") and node.kind != "method"
+    )
+    untested = node.id not in tests_reaching and not node.is_test
+    reasons = []
+    if len(real) >= 3:
+        reasons.append(f"{len(real)} callers")
+    if other_dirs:
+        reasons.append("used from other folders: " + ", ".join(other_dirs[:3]))
+    if untested:
+        reasons.append("no test reaches it")
+    if public:
+        reasons.append("public entry point or exported")
+    score = (
+        (len(real) >= 8) * 3
+        + (len(real) >= 3) * 1
+        + bool(other_dirs)
+        + untested * (1 if (real or public) else 0)
+        + public
+    )
+    level = "high" if score >= 4 else "medium" if score >= 2 else "low"
+    return {"level": level, "reasons": reasons, "callers": len(real), "tested": not untested}
+
+
+# ------------------------------------------------------------------ the whole analysis
+def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
+    graph = callgraph.get_graph(idx)
+    info = parse_diff(diff_text)
+    changed, module_only, unanalysed = changed_symbols(graph, info)
+    affected = affected_by(graph, changed, depth)
+    tests = tests_to_run(affected, changed)
+    # Which changed symbols does at least one test reach? Checked per symbol, because the shared walk above
+    # reports each caller only once, under whichever changed symbol found it first.
+    reached: set[int] = set()
+    for n in changed:
+        if any(a.node.is_test for a in affected_by(graph, [n], depth)):
+            reached.add(n.id)
+
+    def ref(n: Node) -> dict:
+        return {
+            "name": n.name,
+            "kind": n.kind,
+            "path": n.path,
+            "start": n.start,
+            "end": n.end,
+            "is_test": n.is_test,
+            "url": blob_url(idx.meta, n.path, n.start, n.end),
+        }
+
+    out = {
+        "summary": {
+            "files_changed": len(info.changed) + len(info.deleted_files),
+            "changed_symbols": len(changed),
+            "affected": sum(1 for a in affected if not a.node.is_test),
+            "affected_confident": sum(1 for a in affected if not a.node.is_test and a.confident),
+            "tests": len(tests),
+            "depth": depth,
+        },
+        "changed": [{**ref(n), "risk": risk_for(graph, idx, n, reached)} for n in changed],
+        "affected": [
+            {**ref(a.node), "depth": a.depth, "via": a.via, "confident": a.confident}
+            for a in affected
+            if not a.node.is_test
+        ],
+        "tests": [t.__dict__ for t in tests],
+        "module_level_only": module_only,
+        "not_analysed": unanalysed,
+        "deleted_files": info.deleted_files,
+        "removed_definitions": info.removed_defs,
+        "review": None,
+        "notice": None,
+    }
+    return out
+
+
+# ------------------------------------------------------------------ AI review (explains, never decides)
+REVIEW_SYSTEM = """You review a code change for a developer. Use ONLY the facts and diff given.
+Never invent callers, files or tests. If the facts are empty, say the change touches no analysed functions.
+Write Markdown with exactly three short sections:
+**What changed** (2 sentences), **What could break** (bullets naming the affected functions and why),
+**What to test** (bullets: the listed tests; add a manual check only when no test reaches a changed function).
+Mention uncertainty when a list says `confident: false`. Be concise."""
+
+
+def _facts_for_ai(result: dict) -> str:
+    def line(r: dict) -> str:
+        return f"{r['name']} ({r['path']}:{r['start']})"
+
+    s = result["summary"]
+    parts = [f"{s['files_changed']} files changed, {s['changed_symbols']} functions/classes changed."]
+    parts.append(
+        "CHANGED:\n"
+        + "\n".join(
+            f"- {line(c)}  risk={c['risk']['level']} ({'; '.join(c['risk']['reasons']) or 'no flags'})"
+            for c in result["changed"][:20]
+        )
+    )
+    parts.append(
+        f"AFFECTED (callers up to {s['depth']} levels, {s['affected']} non-test):\n"
+        + "\n".join(
+            f"- {line(a)} depth {a['depth']} via {' <- '.join(reversed(a['via']))}"
+            + ("" if a["confident"] else "  confident: false")
+            for a in result["affected"][:25]
+        )
+    )
+    parts.append("TESTS TO RUN:\n" + ("\n".join(f"- {t['id']}" for t in result["tests"][:20]) or "- none found"))
+    if result["deleted_files"]:
+        parts.append("DELETED FILES: " + ", ".join(result["deleted_files"][:10]))
+    if result["removed_definitions"]:
+        parts.append(
+            "REMOVED FUNCTIONS/CLASSES (check nothing still uses them): "
+            + ", ".join(result["removed_definitions"][:15])
+        )
+    return "\n\n".join(parts)
+
+
+def add_review(result: dict, diff_text: str) -> dict:
+    if not result["changed"] and not result["deleted_files"] and not result["removed_definitions"]:
+        result["notice"] = "No functions or classes were changed in the files this index knows about."
+        return result
+    msgs = [
+        {"role": "system", "content": REVIEW_SYSTEM},
+        {
+            "role": "user",
+            "content": f"FACTS\n{_facts_for_ai(result)}\n\nDIFF (may be cut)\n{diff_text[:DIFF_CHARS_FOR_AI]}",
+        },
+    ]
+    try:
+        result["review"] = llm.chat(msgs, max_tokens=900)
+    except llm.LLMUnavailable as e:
+        result["notice"] = str(e).replace("search results", "the lists above")
+    return result
+
+
+# ------------------------------------------------------------------ GitHub pull requests
+@dataclass
+class PullRequest:
+    owner: str
+    repo: str
+    number: int
+    title: str
+    head_sha: str
+    state: str
+    diff: str
+
+    @property
+    def index_url(self) -> str:
+        return f"https://github.com/{self.owner}/{self.repo}/tree/{self.head_sha}"
+
+
+_pr_cache: dict[str, tuple[float, PullRequest]] = {}
+PR_CACHE_SECONDS = 600
+
+
+def fetch_pr(url: str) -> PullRequest:
+    m = PR_URL.match(url.strip())
+    if not m:
+        raise FetchError("Please paste a pull request link, like https://github.com/owner/repo/pull/123")
+    owner, repo, number = m.group(1), m.group(2), int(m.group(3))
+    key = f"{owner}/{repo}#{number}".lower()
+    if key in _pr_cache and time.time() - _pr_cache[key][0] < PR_CACHE_SECONDS:
+        return _pr_cache[key][1]
+    base = f"https://api.github.com/repos/{owner}/{repo}/pulls/{number}"
+    with httpx.Client(timeout=60, follow_redirects=True) as client:
+        r = client.get(base, headers=_headers())
+        if r.status_code == 404:
+            raise FetchError("Pull request not found. Is the repo public?")
+        if r.status_code == 403:
+            raise FetchError("GitHub rate limit reached, try again later.")
+        r.raise_for_status()
+        pr = r.json()
+        if pr.get("changed_files", 0) > MAX_PR_FILES:
+            raise FetchError(f"This pull request changes {pr['changed_files']} files; the limit is {MAX_PR_FILES}.")
+        chunks: list[str] = []
+        page = 1
+        while True:
+            fr = client.get(f"{base}/files", params={"per_page": 100, "page": page}, headers=_headers())
+            fr.raise_for_status()
+            files = fr.json()
+            for f in files:
+                name, old = f["filename"], f.get("previous_filename") or f["filename"]
+                if f["status"] == "removed":
+                    chunks.append(f"diff --git a/{old} b/{name}\n--- a/{old}\n+++ /dev/null\n")
+                elif f.get("patch"):  # absent for binary or very large files
+                    chunks.append(f"diff --git a/{old} b/{name}\n--- a/{old}\n+++ b/{name}\n{f['patch']}\n")
+            if len(files) < 100:
+                break
+            page += 1
+    result = PullRequest(owner, repo, number, pr["title"], pr["head"]["sha"], pr["state"], "".join(chunks))
+    _pr_cache[key] = (time.time(), result)
+    return result
+
+
+def format_text(result: dict) -> str:
+    """The analysis as plain text (MCP tool output, terminals, and the AI prompt's cousin)."""
+    s = result["summary"]
+    out = [
+        f"{s['files_changed']} files changed, {s['changed_symbols']} functions/classes changed; "
+        f"{s['affected']} other definitions could be affected within {s['depth']} call levels "
+        f"({s['affected_confident']} high-confidence); {s['tests']} tests found."
+    ]
+    if result["changed"]:
+        out.append("\nCHANGED")
+        for c in result["changed"]:
+            r = c["risk"]
+            out.append(
+                f"- {c['name']} ({c['path']}:{c['start']}) risk {r['level']}"
+                + (f": {'; '.join(r['reasons'])}" if r["reasons"] else "")
+            )
+    if result["affected"]:
+        out.append("\nPOSSIBLY AFFECTED (callers, nearest first)")
+        for a in result["affected"][:40]:
+            flag = "" if a["confident"] else "  [uncertain link]"
+            out.append(
+                f"- {a['name']} ({a['path']}:{a['start']}) level {a['depth']} via {' <- '.join(reversed(a['via']))}{flag}"
+            )
+        if len(result["affected"]) > 40:
+            out.append(f"  ... and {len(result['affected']) - 40} more")
+    out.append("\nTESTS TO RUN")
+    out += [f"- {t['id']}" + ("  (changed in this diff)" if t["direct"] else "") for t in result["tests"][:30]] or [
+        "- none found by the call graph"
+    ]
+    if result["removed_definitions"]:
+        out.append("\nREMOVED (check nothing still uses them): " + ", ".join(result["removed_definitions"][:15]))
+    if result["deleted_files"]:
+        out.append("DELETED FILES: " + ", ".join(result["deleted_files"][:10]))
+    if result["module_level_only"]:
+        out.append("Only top-level code changed in: " + ", ".join(result["module_level_only"][:10]))
+    if result["not_analysed"]:
+        out.append("Not analysed (no call graph for these): " + ", ".join(result["not_analysed"][:10]))
+    out.append("\nStatic, name-based analysis: calls through callbacks or dynamic dispatch may be missing.")
+    if result.get("review"):
+        out.append("\nREVIEW\n" + result["review"])
+    return "\n".join(out)

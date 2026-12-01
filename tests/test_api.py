@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 import amc.api as api
 import amc.index as index_mod
-from amc import llm
+from amc import impact, llm
 from amc.chunker import chunk_file
 from amc.config import settings
 from amc.index import RepoIndex
@@ -128,3 +128,80 @@ def test_old_model_index_gives_409(client, monkeypatch):
 def test_status_unknown_is_404(client):
     assert client.get("/api/repos/unknown__x__1/status").status_code == 404
     assert client.get(f"/api/repos/{RID}/status").json()["status"] == "ready"
+
+
+# ---- /api/impact ------------------------------------------------------------
+IMPACT_DIFF = "\n".join(
+    [
+        "diff --git a/app/security.py b/app/security.py",
+        "--- a/app/security.py",
+        "+++ b/app/security.py",
+        "@@ -1,2 +1,2 @@",
+        " def get_password_hash(p):",
+        "-    return p",
+        "+    return p + 'x'",
+        "",
+    ]
+)
+
+
+def test_impact_from_a_diff(client, monkeypatch):
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: "**What changed** hashing")
+    r = client.post("/api/impact", json={"repo": "o/demo", "diff": IMPACT_DIFF})
+    assert r.status_code == 200
+    body = r.json()
+    assert [c["name"] for c in body["changed"]] == ["get_password_hash"]
+    assert {a["name"] for a in body["affected"]} == {"verify_password", "create_user"}
+    assert body["review"].startswith("**What changed**") and body["repo"]["slug"] == "o/demo"
+
+
+def test_impact_without_ai_still_returns_the_lists(client, monkeypatch):
+    def down(*a, **k):
+        raise llm.LLMUnavailable("The AI is busy right now (RateLimitError); showing search results only.")
+
+    monkeypatch.setattr(llm, "chat", down)
+    body = client.post("/api/impact", json={"repo": "o/demo", "diff": IMPACT_DIFF}).json()
+    assert body["review"] is None and body["notice"] and body["changed"]
+
+
+def test_impact_validation(client):
+    assert client.post("/api/impact", json={"diff": IMPACT_DIFF}).status_code == 422  # diff needs a repo
+    assert client.post("/api/impact", json={"repo": "o/demo"}).status_code == 422  # nothing to analyse
+    assert client.post("/api/impact", json={"repo": "o/demo", "diff": "x", "depth": 9}).status_code == 422
+    assert client.post("/api/impact", json={"repo": "nobody/x", "diff": IMPACT_DIFF}).status_code == 404
+    bad = client.post("/api/impact", json={"pr_url": "https://github.com/o/r/issues/1"})
+    assert bad.status_code == 400 and "pull request" in bad.json()["detail"]
+
+
+def test_impact_for_a_pr_starts_indexing_then_answers(client, monkeypatch):
+    pr = impact.PullRequest("o", "demo", 5, "Fix hash", "abc123", "open", IMPACT_DIFF)
+    monkeypatch.setattr(impact, "fetch_pr", lambda url: pr)
+    started = []
+
+    class FakeJob:
+        status = "embedding"
+
+        def to_dict(self):
+            return {"id": "o__demo__abc123", "status": "embedding", "done": 3, "total": 9}
+
+    # 1st call: the PR's commit isn't indexed -> 202 and indexing starts
+    monkeypatch.setattr(api.registry, "resolve", lambda ref: None)
+    monkeypatch.setattr(api.registry, "start", lambda url: started.append(url) or FakeJob())
+    r = client.post("/api/impact", json={"pr_url": "https://github.com/o/demo/pull/5", "review": False})
+    assert r.status_code == 202 and r.json()["job"]["status"] == "embedding"
+    assert started == ["https://github.com/o/demo/tree/abc123"]
+
+    # re-checking while it indexes must not start another job or use up the index quota
+    monkeypatch.setattr(api.registry, "job", lambda rid: FakeJob())
+    monkeypatch.setitem(api.LIMITS, "index", (1, 3600))
+    api._hits.clear()
+    for _ in range(4):
+        assert client.post("/api/impact", json={"pr_url": "https://github.com/o/demo/pull/5"}).status_code == 202
+    assert len(started) == 1
+
+    # 2nd call: indexed now -> analysis (with the PR's title)
+    real_resolve = Registry.resolve.__get__(api.registry)
+    monkeypatch.setattr(api.registry, "resolve", real_resolve)
+    r = client.post("/api/impact", json={"pr_url": "https://github.com/o/demo/pull/5", "review": False})
+    assert r.status_code == 200 and r.json()["pr"]["title"] == "Fix hash"
+    assert [c["name"] for c in r.json()["changed"]] == ["get_password_hash"]

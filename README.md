@@ -33,6 +33,28 @@ Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). 
 
 After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
 
+## Change impact ("what will this PR break? which tests should I run?")
+
+Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_impact`) and get, from the call graph:
+
+1. **Changed functions**: diff lines mapped to the *smallest* function/method that contains them, each with a risk level and the reasons (callers, used from other folders, no test reaches it, public entry point such as a route or `export`).
+2. **Could be affected**: callers up to 3 levels away, nearest first, with the path that reaches them. Links that are guesses (ambiguous names, possible overrides) are marked *uncertain*.
+3. **Tests to run** as commands (`pytest path::Class::test`; the file for jest/vitest).
+4. A short **AI review** (what changed / what could break / what to test) written *from those facts*; the lists never come from the AI. Without an AI key you still get everything else.
+
+Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
+
+### Hand-checked on real merged PRs
+
+[`pallets/itsdangerous`](https://github.com/pallets/itsdangerous) PRs #406, #378, #377, #373, #371, each indexed at the PR's head commit. For every changed function I compared the files the tool says call it with a plain `git grep -w` of the code at that commit (imports, comments and the definition line excluded; generic names like `loads`/`sign` left out because text search can't tell them apart):
+
+| | recall | precision |
+|---|---|---|
+| first version | 83% (34/41) | 100% (34/34) |
+| + inheritance (`self.x()` in a subclass, `super().x()`, overrides) | **90%** (37/41) | **100%** (37/37) |
+
+All 7 original misses were inheritance: `serializer.py` calls `self.iter_unsigners()`, but `TimedSerializer` overrides it. The 4 that remain are mixins calling `super().load_payload()`, where the target depends on Python's runtime method resolution order, which name-based analysis can't see. 22 changed functions over 5 PRs is a small sample, so read these as directional. The *tests to run* lists were spot-checked (e.g. #378 returns the 12 signer/serializer tests that exercise `Signer`) but I did not enumerate a ground truth for them.
+
 ## Streaming answers
 
 Answers stream word by word over Server-Sent Events (`POST /api/ask/stream`). Sources and the call graph are sent **first**, before the AI starts writing, so there's something useful on screen within about half a second. Measured on THEncrypterX through Groq: sources at ~0.55 s, first words at ~1.5–1.6 s, full answer at ~2.9–3.3 s (vs. a blank wait for the whole answer before). When the free tier is slow (I've seen 14–18 s full answers), the gap is much bigger.
@@ -101,7 +123,7 @@ uv run uvicorn amc.api:app --port 8020
 claude mcp add ask-my-codebase -- uv --directory /path/to/ask-my-codebase run amc-mcp
 ```
 
-Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo, symbol, path)`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
+Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo, symbol, path)`, `change_impact(repo, diff)`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
 
 ### API
 
@@ -112,6 +134,7 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 | `GET /api/repos` | indexed repos |
 | `GET /api/repos/{id}/overview` | the repo tour (generated once per commit, then cached) |
 | `GET /api/repos/{id}/symbol?name=` | call graph for a function/class: callers (file + line), callees, tests, impact |
+| `POST /api/impact` `{pr_url}` or `{repo, diff}` | change impact; answers `202` while a PR's commit is being indexed |
 | `POST /api/search` `{repo, query, k, mode}` | ranked pieces with GitHub links |
 | `POST /api/ask/stream` (same body) | Server-Sent Events: `meta` (sources + call graph) → `token`… → `done` (answer + `first_token_ms`, `total_ms`); `error` on failure |
 | `POST /api/ask` `{repo, question, history}` | cited answer + sources + call graph for any function named in the question (falls back to sources only if the LLM is unavailable) |
