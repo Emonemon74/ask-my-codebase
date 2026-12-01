@@ -42,6 +42,7 @@ class Registry:
         self._indexes: dict[str, RepoIndex] = {}
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
+        self._slots = threading.Semaphore(max(1, settings.max_parallel_jobs))
 
     # ---- listing ----------------------------------------------------------
     def list(self) -> list[dict]:
@@ -105,7 +106,24 @@ class Registry:
             self._run(*args)
         return job
 
+    def _evict(self, keep: str) -> None:
+        """Delete the least recently indexed repos beyond max_repos (never the one just built)."""
+        metas = sorted(self.root.glob("[!.]*/meta.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for meta in metas[settings.max_repos:]:
+            rid = meta.parent.name
+            if rid == keep:
+                continue
+            with self._lock:
+                self._indexes.pop(rid, None)
+                self._jobs.pop(rid, None)
+            shutil.rmtree(meta.parent, ignore_errors=True)
+
     def _run(self, job: Job, repo: RepoRef, sha: str, ref: str) -> None:
+        with self._slots:  # wait for a free indexing slot ("queued" until then)
+            self._run_job(job, repo, sha, ref)
+        self._evict(keep=job.id)
+
+    def _run_job(self, job: Job, repo: RepoRef, sha: str, ref: str) -> None:
         folder = self.root / job.id
         tmp = self.root / f".{job.id}.tmp"
         try:

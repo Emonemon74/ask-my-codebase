@@ -122,7 +122,10 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 - Download capped at 40 MB; files over 200 KB, binaries, symlinks, `..` paths, `node_modules`/`vendor`/build output are skipped.
 - Downloaded code is stored as text and never executed (pytest is pinned to `tests/` so it can't collect the downloaded repo's tests).
 - `get_file` refuses paths outside the repo.
-- Per-IP limits: 5 index jobs/hour, 30 questions/10 min.
+- Per-IP limits: 5 index jobs/hour, 30 questions/10 min. Behind a proxy (`TRUSTED_PROXIES=1`, set in the Dockerfile) the IP is read from the **right** end of `X-Forwarded-For`, the hop the platform's proxy added, so a visitor can't dodge the limit by sending a fake header.
+- One repo is indexed at a time (`MAX_PARALLEL_JOBS`); others show as *queued*. Indexing peaks at ~820 MB RAM in Docker, so give the server at least 1 GB.
+- At most `MAX_REPOS` (40) indexes are kept; the oldest are deleted first.
+- Cached call graphs and tours carry a logic version, so they're rebuilt automatically after an upgrade.
 
 ## Tests
 

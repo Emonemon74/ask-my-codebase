@@ -53,6 +53,7 @@ def _family(path: str) -> str:
     return FAMILY.get(lang, lang)
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+VERSION = 1  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
@@ -296,7 +297,8 @@ class CallGraph:
         return cls(nodes, edges)
 
     def to_json(self) -> str:
-        return json.dumps({"nodes": [asdict(n) for n in self.nodes], "edges": [asdict(e) for e in self.edges]})
+        return json.dumps({"version": VERSION, "nodes": [asdict(n) for n in self.nodes],
+                           "edges": [asdict(e) for e in self.edges]})
 
     @classmethod
     def from_json(cls, text: str) -> "CallGraph":
@@ -332,7 +334,9 @@ def get_graph(idx: RepoIndex) -> CallGraph:
     cache = idx.folder / "callgraph.json"
     with _locks[idx.meta["id"]]:
         if cache.exists():
-            return CallGraph.from_json(cache.read_text())
+            data = cache.read_text()
+            if json.loads(data).get("version") == VERSION:
+                return CallGraph.from_json(data)
         root = idx.folder / "files"
         files = {str(p.relative_to(root)): p.read_text(errors="replace") for p in root.rglob("*") if p.is_file()}
         graph = CallGraph.build(files)

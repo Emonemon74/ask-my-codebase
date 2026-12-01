@@ -5,7 +5,7 @@ import time
 from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -23,14 +23,27 @@ _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 LIMITS = {"index": (5, 3600), "ask": (30, 600)}
 
 
+def client_ip(request: Request) -> str:
+    """The visitor's IP. X-Forwarded-For is only trusted for the hops our own proxies added:
+    a visitor can put anything at the LEFT of that header, but not at the right."""
+    direct = request.client.host if request.client else "?"
+    if settings.trusted_proxies <= 0:
+        return direct
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    return hops[-settings.trusted_proxies] if len(hops) >= settings.trusted_proxies else direct
+
+
 def limit(request: Request, bucket: str) -> None:
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
     n, window = LIMITS[bucket]
-    q, now = _hits[(bucket, ip)], time.time()
+    now = time.time()
+    if len(_hits) > 10_000:  # forget idle visitors so the table can't grow forever
+        for key in [k for k, q in _hits.items() if not q or q[-1] < now - 3600]:
+            del _hits[key]
+    q = _hits[(bucket, client_ip(request))]
     while q and q[0] < now - window:
         q.popleft()
     if len(q) >= n:
-        raise HTTPException(429, f"Too many requests, please wait a few minutes.")
+        raise HTTPException(429, "Too many requests, please wait a few minutes.")
     q.append(now)
 
 
@@ -59,7 +72,7 @@ def _index_for(ref: str):
     try:
         return registry.get(rid)
     except KeyError:
-        raise HTTPException(409, "This repo was indexed with an older model. Please index it again.")
+        raise HTTPException(409, "This repo was indexed with an older model. Please index it again.") from None
 
 
 @app.get("/")
@@ -83,7 +96,7 @@ def index_repo(body: IndexReq, request: Request):
     try:
         job = registry.start(body.url)
     except FetchError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from None
     return job.to_dict()
 
 
@@ -100,13 +113,14 @@ def status(rid: str):
 @app.get("/api/repos/{rid}/overview")
 def repo_overview(rid: str, request: Request, refresh: bool = False):
     idx = _index_for(rid)
-    if refresh or not (idx.folder / "overview.json").exists():
+    cache = idx.folder / "overview.json"
+    if refresh or not cache.exists() or json.loads(cache.read_text()).get("version") != overview.VERSION:
         limit(request, "ask")  # only generating a tour costs an AI call; cached reads are free
     return overview.get_overview(idx, refresh=refresh)
 
 
 @app.get("/api/repos/{rid}/symbol")
-def symbol(rid: str, name: str, path: str | None = None):
+def symbol(rid: str, name: str = Query(min_length=1, max_length=200), path: str | None = Query(None, max_length=500)):
     """Who calls `name`, what it calls, and what could break if it changes."""
     idx = _index_for(rid)
     graph = callgraph.get_graph(idx)

@@ -323,7 +323,7 @@ function wireCites(div) {
 $('askForm').onsubmit = async (e) => {
   e.preventDefault();
   const q = $('question').value.trim();
-  if (!q || !current) return;
+  if (!q || !current || $('askBtn').disabled) return;  // one question at a time
   $('question').value = ''; $('askBtn').disabled = true;
   const div = document.createElement('div');
   div.className = 'msg';

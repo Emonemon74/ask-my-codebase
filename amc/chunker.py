@@ -9,7 +9,7 @@ Markdown is split by heading. Anything else uses overlapping line windows.
 
 import re
 from dataclasses import asdict, dataclass
-from functools import lru_cache
+from functools import cache
 
 WINDOW = 60
 OVERLAP = 12
@@ -56,7 +56,7 @@ BODY_TYPES = {"block", "class_body", "declaration_list", "body_statement", "fiel
               "interface_body", "enum_body", "statement_block", "object_type"}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _parser(lang: str):
     from tree_sitter_language_pack import get_parser
 
@@ -196,7 +196,7 @@ def _chunk_markdown(path: str, lines: list[str]) -> list[Chunk]:
     if not starts or starts[0][0] != 1:
         starts.insert(0, (1, ""))
     chunks = []
-    for (s, title), nxt in zip(starts, starts[1:] + [(len(lines) + 1, "")]):
+    for (s, title), nxt in zip(starts, starts[1:] + [(len(lines) + 1, "")], strict=True):
         e = nxt[0] - 1
         if any(l.strip() for l in lines[s - 1 : e]):
             chunks += _span(path, lines, s, e, "section", title)

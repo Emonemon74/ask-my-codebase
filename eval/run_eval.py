@@ -55,7 +55,7 @@ def main() -> None:
             "mrr@10": sum(1 / r for r in ranks if r) / n,
             "ms_per_query": round(ms, 1),
         }
-        misses[mode] = [g["question"] for g, r in zip(gold, ranks) if not r or r > 5]
+        misses[mode] = [g["question"] for g, r in zip(gold, ranks, strict=True) if not r or r > 5]
 
     print(f"\nRepo: {idx.meta['slug']} @ {idx.meta['sha'][:7]}  |  {idx.meta['chunks']} pieces  |  "
           f"{len(gold)} questions  |  model {idx.meta['embed_model']}\n")

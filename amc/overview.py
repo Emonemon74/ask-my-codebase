@@ -40,6 +40,7 @@ DISTINCT = re.compile(r"_[A-Za-z0-9]|[a-z][A-Z]|^[A-Z][a-z]+[A-Z]|^[A-Z][a-z]{3,
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+VERSION = 1  # bump when ranking or the prompt changes, so cached tours are regenerated
 
 
 # ---------------------------------------------------------------- stage 1: facts
@@ -211,7 +212,9 @@ def get_overview(idx: RepoIndex, refresh: bool = False) -> dict:
     cache = idx.folder / "overview.json"
     with _locks[idx.meta["id"]]:
         if cache.exists() and not refresh:
-            return json.loads(cache.read_text())
+            cached = json.loads(cache.read_text())
+            if cached.get("version") == VERSION:
+                return cached
         facts = gather_facts(idx)
         paths = set(_files(idx))
         notice, dropped = None, 0
@@ -233,6 +236,7 @@ def get_overview(idx: RepoIndex, refresh: bool = False) -> dict:
             else:
                 item["url"] = f"https://github.com/{meta['slug']}/tree/{meta['sha']}/{item['path'].rstrip('/')}"
         result = {
+            "version": VERSION,
             "tour": tour,
             "facts": {k: facts[k] for k in ("entry_points", "deploy_files", "languages", "file_count")}
             | {"key_files": facts["key_files"][:10]},
