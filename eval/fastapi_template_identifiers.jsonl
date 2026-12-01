@@ -1,0 +1,10 @@
+{"question": "where is SECRET_KEY used to decode tokens", "path": "backend/app/api/deps.py", "symbol": "get_current_user"}
+{"question": "generate_password_reset_token", "path": "backend/app/utils.py", "symbol": "generate_password_reset_token"}
+{"question": "what calls render_email_template for new accounts", "path": "backend/app/utils.py", "symbol": "generate_new_account_email"}
+{"question": "get_user_by_email", "path": "backend/app/crud.py", "symbol": "get_user_by_email"}
+{"question": "where is the FIRST_SUPERUSER created", "path": "backend/app/core/db.py", "symbol": "init_db"}
+{"question": "useCopyToClipboard hook", "path": "frontend/src/hooks/useCopyToClipboard.ts", "symbol": "useCopyToClipboard"}
+{"question": "extractErrorMessage", "path": "frontend/src/utils.ts", "symbol": "extractErrorMessage"}
+{"question": "custom_generate_unique_id for OpenAPI operation ids", "path": "backend/app/main.py", "symbol": "custom_generate_unique_id"}
+{"question": "where is EMAILS_FROM_EMAIL used when sending", "path": "backend/app/utils.py", "symbol": "send_email"}
+{"question": "getItemsQueryOptions", "path": "frontend/src/routes/_layout/items.tsx", "symbol": "getItemsQueryOptions"}

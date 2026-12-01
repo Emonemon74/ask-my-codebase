@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "id": "fastapi__full-stack-fastapi-template__f8c6c147b12b",
+    "slug": "fastapi/full-stack-fastapi-template",
+    "sha": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+    "ref": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+    "files": 195,
+    "indexed_at": "2026-12-01T17:32:54Z",
+    "chunks": 1040,
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "dim": 384
+  },
+  "results": {
+    "keyword": {
+      "recall@1": 0.24,
+      "recall@5": 0.56,
+      "recall@10": 0.6,
+      "mrr@10": 0.33838095238095234,
+      "ms_per_query": 0.5
+    },
+    "dense": {
+      "recall@1": 0.56,
+      "recall@5": 0.88,
+      "recall@10": 0.92,
+      "mrr@10": 0.6903809523809524,
+      "ms_per_query": 11.5
+    },
+    "hybrid": {
+      "recall@1": 0.6,
+      "recall@5": 0.84,
+      "recall@10": 0.92,
+      "mrr@10": 0.6826666666666666,
+      "ms_per_query": 4.2
+    }
+  },
+  "misses": {
+    "keyword": [
+      "Where is the logged-in user checked for API requests?",
+      "How are passwords hashed before saving?",
+      "How is the password reset link token checked?",
+      "Only admins can do some actions; where is that enforced?",
+      "Where is the database session opened for each request?",
+      "Where are environment variables and settings loaded?",
+      "How is the first admin account created when the database starts?",
+      "How does the API list items with pagination?",
+      "Can a normal user edit an item that belongs to someone else?",
+      "Where is the access token stored in the browser after login?",
+      "How are API errors shown to the user as a toast?"
+    ],
+    "dense": [
+      "Where are environment variables and settings loaded?",
+      "Where is the access token stored in the browser after login?",
+      "How are API errors shown to the user as a toast?"
+    ],
+    "hybrid": [
+      "Only admins can do some actions; where is that enforced?",
+      "Where are environment variables and settings loaded?",
+      "Where is the access token stored in the browser after login?",
+      "How are API errors shown to the user as a toast?"
+    ]
+  }
+}

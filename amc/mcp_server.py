@@ -1,0 +1,80 @@
+"""MCP server: lets Claude Code, Cursor or any MCP client search a GitHub repo.
+
+Run:  uv run amc-mcp          (stdio, for local clients)
+Add to Claude Code:  claude mcp add ask-my-codebase -- uv --directory <this repo> run amc-mcp
+
+The client's own model writes the answer; these tools just find the right code.
+"""
+
+from mcp.server.mcpserver import MCPServer
+
+from .fetch import FetchError
+from .registry import Registry, blob_url
+
+mcp = MCPServer("ask-my-codebase", instructions="Search public GitHub repos: index_repo first, then search_code and get_file.")
+registry = Registry()
+
+
+def _rid(repo: str) -> str:
+    rid = registry.resolve(repo)
+    if not rid:
+        raise ValueError(f"'{repo}' is not indexed. Call index_repo with its GitHub URL first.")
+    return rid
+
+
+@mcp.tool()
+def index_repo(url: str) -> str:
+    """Download and index a public GitHub repo (e.g. https://github.com/owner/repo).
+    Takes from a few seconds to a few minutes. Re-indexing the same commit is instant."""
+    try:
+        job = registry.start(url, background=False)
+    except FetchError as e:
+        return f"Error: {e}"
+    if job.status == "error":
+        return f"Error: {job.message}"
+    return f"Indexed {job.slug} as '{job.id}': {job.message}"
+
+
+@mcp.tool()
+def list_repos() -> str:
+    """List repos that are already indexed."""
+    repos = registry.list()
+    if not repos:
+        return "No repos indexed yet."
+    return "\n".join(f"- {m['slug']} @ {m['sha'][:7]} ({m['files']} files, {m['chunks']} pieces) id={m['id']}" for m in repos)
+
+
+@mcp.tool()
+def search_code(repo: str, query: str, k: int = 8, path_prefix: str | None = None) -> str:
+    """Find the code most relevant to a plain-English question or an identifier.
+    `repo` can be 'owner/name' or a GitHub URL. Optional `path_prefix` limits results to a folder."""
+    idx = registry.get(_rid(repo))
+    hits = idx.search(query, k=max(1, min(k, 20)), path_prefix=path_prefix)
+    if not hits:
+        return "No matches."
+    out = []
+    for n, h in enumerate(hits, 1):
+        c = h.chunk
+        title = f"[{n}] {c.path}:{c.start}-{c.end}" + (f" {c.kind} {c.name}" if c.name else "")
+        out.append(f"{title}\n{blob_url(idx.meta, c.path, c.start, c.end)}\n```\n{c.text}\n```")
+    return "\n\n".join(out)
+
+
+@mcp.tool()
+def get_file(repo: str, path: str, start: int = 1, end: int | None = None) -> str:
+    """Read a file (or a line range of it) from an indexed repo."""
+    idx = registry.get(_rid(repo))
+    text = idx.file_text(path)
+    if text is None:
+        return f"File '{path}' not found (only source/text files are stored)."
+    lines = text.splitlines()
+    end = min(end or len(lines), len(lines), start + 499)
+    return "\n".join(f"{i:>5}  {lines[i - 1]}" for i in range(max(1, start), end + 1))
+
+
+def main() -> None:
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

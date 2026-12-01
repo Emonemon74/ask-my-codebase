@@ -1,0 +1,69 @@
+"""Turn search hits into a plain-English answer that cites files and lines."""
+
+from openai import OpenAI
+
+from .config import settings
+from .index import Hit
+from .registry import blob_url
+
+SYSTEM = """You explain a codebase to a developer who is new to it.
+Answer ONLY from the code excerpts given. Each excerpt is labelled [n] with its file and lines.
+- Cite excerpts inline like [1] or [2][3] right after the claim they support.
+- Name the exact file and function, e.g. `auth/deps.py` -> `get_current_user`.
+- If the excerpts don't contain the answer, say so plainly and suggest what to search for instead.
+- Be concise: a short direct answer first, then a few bullet points if useful. Use Markdown."""
+
+MAX_CONTEXT_CHARS = 24000
+
+
+class LLMUnavailable(Exception):
+    pass
+
+
+def build_context(hits: list[Hit]) -> str:
+    parts, used = [], 0
+    for n, h in enumerate(hits, 1):
+        c = h.chunk
+        label = f"[{n}] {c.path} lines {c.start}-{c.end}" + (f" ({c.kind} {c.name})" if c.name else "")
+        block = f"{label}\n```\n{c.text}\n```"
+        if used + len(block) > MAX_CONTEXT_CHARS:
+            break
+        parts.append(block)
+        used += len(block)
+    return "\n\n".join(parts)
+
+
+def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None) -> str:
+    if not settings.llm_api_key:
+        raise LLMUnavailable("No LLM key configured; showing search results only.")
+    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=60)
+    msgs = [{"role": "system", "content": SYSTEM}]
+    for m in (history or [])[-6:]:
+        if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
+            msgs.append({"role": m["role"], "content": m["content"][:4000]})
+    msgs.append({
+        "role": "user",
+        "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\nQuestion: {question}",
+    })
+    try:
+        r = client.chat.completions.create(model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=1200)
+    except Exception as e:  # noqa: BLE001 - rate limits, timeouts, bad keys
+        raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
+    return r.choices[0].message.content or ""
+
+
+def sources(hits: list[Hit], meta: dict) -> list[dict]:
+    return [
+        {
+            "n": n,
+            "path": h.chunk.path,
+            "start": h.chunk.start,
+            "end": h.chunk.end,
+            "kind": h.chunk.kind,
+            "name": h.chunk.name,
+            "score": round(h.score, 4),
+            "url": blob_url(meta, h.chunk.path, h.chunk.start, h.chunk.end),
+            "code": h.chunk.text,
+        }
+        for n, h in enumerate(hits, 1)
+    ]

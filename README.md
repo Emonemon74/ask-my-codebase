@@ -1,0 +1,98 @@
+# Ask My Codebase
+
+Paste a public GitHub repo, ask questions about its code in plain English, and get answers that link to the exact file and lines. The same search is available to Claude Code, Cursor and other AI assistants as an **MCP server**.
+
+> *"Where is the logged-in user checked for API requests?"*
+> → `backend/app/api/deps.py` → `get_current_user` (lines 30–46), with the code and a GitHub link.
+
+## How it works
+
+```
+GitHub URL ─► download tarball ─► split into functions/classes ─► embeddings ─► FAISS index
+              (size-capped, no      (tree-sitter, 14 languages;     (bge-small,     + BM25 keyword
+               links/binaries)       markdown by heading)            local ONNX)      index
+                                                                          │
+Question ─► embed ─► FAISS (meaning) + BM25 (exact names) ─► weighted rank fusion ─► top pieces
+                                                                          │
+                       Website: LLM writes a cited answer  ◄──────────────┤
+                       MCP:     Claude Code / Cursor reads the pieces ◄───┘
+```
+
+- **Splitting by syntax, not by line count.** tree-sitter (the parser editors use) turns each function, method and class into its own piece, with its doc-comment or decorators. Big classes are split into methods. It tolerates new syntax: the repo I tested on uses Python 3.14's `except A, B:`, which Python 3.13's own `ast` module rejects.
+- **Hybrid search, tuned by measurement** (see below). FAISS finds code by meaning; BM25 finds exact identifiers. When the question contains a code name (`get_user_by_email`, `useAuth`, `SECRET_KEY`), both get equal weight; for plain-English questions BM25 only breaks ties.
+- **Tests rank below real code** unless the question mentions tests, because test files mention everything.
+- **Indexes are per commit** (`owner__repo__<sha>`), so re-indexing the same commit is instant and results never mix versions.
+
+## Measured search quality
+
+Hand-written questions about [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) @ `f8c6c14` (1,040 pieces), each with the one function that answers it. *R@5* = the right function is in the top 5 results.
+
+**25 plain-English questions** (`eval/fastapi_template.jsonl`)
+
+| mode | R@1 | R@5 | R@10 | MRR |
+|---|---|---|---|---|
+| keyword (BM25) | 24% | 56% | 60% | 0.34 |
+| dense (FAISS) | 56% | **88%** | 92% | **0.69** |
+| hybrid | **60%** | 84% | 92% | 0.68 |
+
+**10 questions that name a code identifier** (`eval/fastapi_template_identifiers.jsonl`)
+
+| mode | R@1 | R@5 | R@10 | MRR |
+|---|---|---|---|---|
+| keyword (BM25) | 80% | **100%** | 100% | 0.88 |
+| dense (FAISS) | 80% | 80% | 90% | 0.81 |
+| hybrid | **90%** | 90% | 100% | **0.92** |
+
+What the numbers changed:
+- The first version fused BM25 and FAISS with equal weight. On plain-English questions that scored **68% R@5, worse than FAISS alone (88%)**, because words like "where"/"how" matched everywhere. Removing filler words and down-weighting BM25 to 0.2 for plain questions brought hybrid to 84%. It still keeps BM25's win on identifier questions (90% R@1 vs 80%).
+- Splitting Python with `ast` silently failed on new syntax and fell back to 60-line slices; switching to tree-sitter moved `get_current_user` to FAISS rank 1 for the login question.
+- Embedding only the first 700 characters of each piece (signature + docstring + start) roughly halved indexing time; BM25 still reads the full piece.
+
+Small question sets, so treat these as directional. Reproduce: `uv run python eval/run_eval.py` (add `--gold eval/fastapi_template_identifiers.jsonl` for the second table).
+
+## Run it
+
+```bash
+uv sync
+cp .env.example .env        # add a free Groq key for written answers (search works without it)
+uv run uvicorn amc.api:app --port 8020
+# open http://localhost:8020
+```
+
+### Use it from Claude Code (MCP)
+
+```bash
+claude mcp add ask-my-codebase -- uv --directory /path/to/ask-my-codebase run amc-mcp
+```
+
+Tools: `index_repo(url)`, `list_repos()`, `search_code(repo, query, k, path_prefix)`, `get_file(repo, path, start, end)`. The assistant's own model writes the answer; the tools find the code.
+
+### API
+
+| | |
+|---|---|
+| `POST /api/repos` `{url}` | start indexing → job id |
+| `GET /api/repos/{id}/status` | `downloading` / `chunking` / `embedding` (done/total) / `ready` / `error` |
+| `GET /api/repos` | indexed repos |
+| `POST /api/search` `{repo, query, k, mode}` | ranked pieces with GitHub links |
+| `POST /api/ask` `{repo, question, history}` | cited answer + sources (falls back to sources only if the LLM is unavailable) |
+
+## Safety limits (public demo)
+
+- Only `github.com` URLs are accepted (no fetching arbitrary/internal URLs).
+- Download capped at 40 MB; files over 200 KB, binaries, symlinks, `..` paths, `node_modules`/`vendor`/build output are skipped.
+- Downloaded code is stored as text and never executed (pytest is pinned to `tests/` so it can't collect the downloaded repo's tests).
+- `get_file` refuses paths outside the repo.
+- Per-IP limits: 5 index jobs/hour, 30 questions/10 min.
+
+## Tests
+
+```bash
+uv run pytest -q
+```
+
+Covers URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
+
+## Stack
+
+Python 3.13 · FastAPI · FAISS · fastembed (`BAAI/bge-small-en-v1.5`, ONNX, CPU) · tree-sitter · BM25 · MCP Python SDK · any OpenAI-compatible LLM (Groq by default) · Docker

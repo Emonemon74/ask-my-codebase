@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask My Codebase</title>
+<style>
+  :root {
+    --bg: #fafaf9; --panel: #ffffff; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4;
+    --accent: #2563eb; --accent-ink: #fff; --code: #f5f5f4; --warn: #b45309; --err: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --panel: #1c1917; --ink: #f5f5f4; --muted: #a8a29e; --line: #292524;
+            --accent: #60a5fa; --accent-ink: #0c0a09; --code: #292524; --warn: #fbbf24; --err: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 120px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  form { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--ink); font: inherit; }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+    font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .5; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: none; border: 1px solid var(--line); color: var(--ink); font-weight: 400; padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+  .chip.active { border-color: var(--accent); color: var(--accent); }
+  .status { margin-top: 10px; color: var(--muted); font-size: 14px; min-height: 1.4em; }
+  .status.err { color: var(--err); }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; display: none; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .msg { margin: 18px 0; }
+  .q { font-weight: 600; }
+  .q::before { content: "You: "; color: var(--muted); font-weight: 400; }
+  .a { margin-top: 8px; }
+  .a p { margin: .5em 0; }
+  .notice { color: var(--warn); font-size: 14px; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+  pre code { background: none; padding: 0; }
+  details { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: var(--panel); }
+  summary { padding: 8px 12px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+  summary .n { color: var(--muted); }
+  summary a { color: var(--accent); text-decoration: none; margin-left: auto; font-size: 13px; }
+  details pre { margin: 0 8px 8px; max-height: 360px; }
+  .src-title { color: var(--muted); font-size: 13px; margin: 12px 0 4px; }
+  #askbox { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 20px; display: none; }
+  #askbox form { max-width: 860px; margin: 0 auto; }
+  .cite { color: var(--accent); cursor: pointer; font-size: 12px; vertical-align: super; }
+  .hint { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask My Codebase</h1>
+  <p class="sub">Paste a public GitHub repo, then ask questions about its code in plain English. Every answer links to the exact file and lines.</p>
+
+  <section class="card">
+    <form id="indexForm">
+      <input type="text" id="url" placeholder="https://github.com/owner/repo" autocomplete="off" required>
+      <button id="indexBtn">Index repo</button>
+    </form>
+    <div class="bar" id="bar"><div></div></div>
+    <div class="status" id="status"></div>
+    <div class="chips" id="repos"></div>
+  </section>
+
+  <section id="chat"></section>
+  <p class="hint" id="examples" hidden>Try: <em>"Where is the user's login checked?"</em> · <em>"How does a request flow from start to end?"</em> · <em>"What does the config file control?"</em></p>
+</main>
+
+<div id="askbox">
+  <form id="askForm">
+    <input type="text" id="question" placeholder="Ask about this codebase…" autocomplete="off" required maxlength="1000">
+    <button id="askBtn">Ask</button>
+  </form>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;   // selected repo meta
+let history = [];
+
+function esc(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Tiny, safe Markdown: everything is escaped first, then a few patterns are turned into tags.
+function md(src) {
+  const blocks = [];
+  let s = esc(src).replace(/```[\w-]*\n([\s\S]*?)```/g, (_, code) => { blocks.push(code); return `\u0000${blocks.length - 1}\u0000`; });
+  s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+       .replace(/\[(\d+)\]/g, '<span class="cite" data-n="$1">[$1]</span>');
+  const out = []; let list = null;
+  for (const line of s.split('\n')) {
+    const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+    const h = line.match(/^#{1,4}\s+(.*)/);
+    if (li) { if (!list) { list = []; } list.push(`<li>${li[1]}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    if (h) out.push(`<p><strong>${h[1]}</strong></p>`);
+    else if (line.trim()) out.push(`<p>${line}</p>`);
+  }
+  if (list) out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('').replace(/(?:<p>)?\u0000(\d+)\u0000(?:<\/p>)?/g, (_, i) => `<pre><code>${blocks[+i]}</code></pre>`);
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) } : {});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`);
+  return data;
+}
+
+function setStatus(text, err = false) { $('status').textContent = text; $('status').className = 'status' + (err ? ' err' : ''); }
+
+async function loadRepos(selectId) {
+  const repos = await api('/api/repos');
+  $('repos').innerHTML = '';
+  for (const m of repos) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (current && current.id === m.id ? ' active' : '');
+    b.textContent = `${m.slug} @ ${m.sha.slice(0, 7)}`;
+    b.title = `${m.files} files, ${m.chunks} code pieces`;
+    b.onclick = () => select(m);
+    $('repos').appendChild(b);
+    if (selectId && m.id === selectId) select(m);
+  }
+}
+
+function select(m) {
+  current = m; history = [];
+  $('chat').innerHTML = '';
+  $('askbox').style.display = 'block';
+  $('examples').hidden = false;
+  setStatus(`Ready: ${m.slug} (${m.files} files, ${m.chunks} code pieces). Ask a question below.`);
+  [...$('repos').children].forEach(c => c.classList.toggle('active', c.textContent.startsWith(m.slug + ' @ ' + m.sha.slice(0, 7))));
+  $('question').focus();
+}
+
+$('indexForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('indexBtn').disabled = true;
+  setStatus('Checking repo…');
+  try {
+    let job = await api('/api/repos', { url: $('url').value });
+    $('bar').style.display = 'block';
+    while (!['ready', 'error'].includes(job.status)) {
+      const pct = job.total ? Math.round(100 * job.done / job.total) : (job.status === 'downloading' ? 5 : 10);
+      $('bar').firstElementChild.style.width = pct + '%';
+      setStatus({ queued: 'Waiting…', downloading: 'Downloading repo…', chunking: `Splitting code into pieces… ${job.message}`,
+                  embedding: `Understanding code… ${job.done}/${job.total} pieces` }[job.status] || job.status);
+      await new Promise(r => setTimeout(r, 1000));
+      job = await api(`/api/repos/${job.id}/status`);
+    }
+    $('bar').style.display = 'none';
+    if (job.status === 'error') throw new Error(job.message);
+    await loadRepos(job.id);
+  } catch (err) { $('bar').style.display = 'none'; setStatus(err.message, true); }
+  $('indexBtn').disabled = false;
+};
+
+$('askForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $('question').value.trim();
+  if (!q || !current) return;
+  $('question').value = ''; $('askBtn').disabled = true; $('examples').hidden = true;
+  const div = document.createElement('div');
+  div.className = 'msg';
+  div.innerHTML = `<div class="q">${esc(q)}</div><div class="a"><span class="hint">Searching the code…</span></div>`;
+  $('chat').appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth' });
+  try {
+    const r = await api('/api/ask', { repo: current.id, question: q, history });
+    let html = r.answer ? md(r.answer) : '';
+    if (r.notice) html += `<p class="notice">${esc(r.notice)}</p>`;
+    html += `<div class="src-title">Sources</div>` + r.sources.map(s => `
+      <details data-n="${s.n}">
+        <summary><span class="n">[${s.n}]</span><span>${esc(s.path)}:${s.start}-${s.end}${s.name ? ' · <code>' + esc(s.name) + '</code>' : ''}</span>
+        <a href="${esc(s.url)}" target="_blank" rel="noopener">GitHub ↗</a></summary>
+        <pre><code>${esc(s.code)}</code></pre>
+      </details>`).join('');
+    div.querySelector('.a').innerHTML = html;
+    div.querySelectorAll('.cite').forEach(c => c.onclick = () => {
+      const d = div.querySelector(`details[data-n="${c.dataset.n}"]`);
+      if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    });
+    if (r.answer) history.push({ role: 'user', content: q }, { role: 'assistant', content: r.answer });
+  } catch (err) {
+    div.querySelector('.a').innerHTML = `<p class="notice">${esc(err.message)}</p>`;
+  }
+  $('askBtn').disabled = false; $('question').focus();
+};
+
+loadRepos();
+</script>
+</body>
+</html>

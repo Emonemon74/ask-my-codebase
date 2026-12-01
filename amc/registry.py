@@ -1,0 +1,153 @@
+"""Keeps track of indexed repos and background indexing jobs."""
+
+import json
+import shutil
+import threading
+import time
+import traceback
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import httpx
+
+from .chunker import chunk_file
+from .config import settings
+from .fetch import FetchError, RepoRef, download_files, parse_github_url, resolve_commit
+from .index import RepoIndex
+
+
+def repo_id(repo: RepoRef, sha: str) -> str:
+    return f"{repo.owner}__{repo.name}__{sha[:12]}".lower()
+
+
+@dataclass
+class Job:
+    id: str
+    slug: str
+    status: str = "queued"  # queued | downloading | chunking | embedding | ready | error
+    message: str = ""
+    done: int = 0
+    total: int = 0
+    started: float = field(default_factory=time.time)
+    seconds: float | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class Registry:
+    def __init__(self, root: Path | None = None):
+        self.root = Path(root or settings.data_dir) / "repos"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self._indexes: dict[str, RepoIndex] = {}
+        self._jobs: dict[str, Job] = {}
+        self._lock = threading.Lock()
+
+    # ---- listing ----------------------------------------------------------
+    def list(self) -> list[dict]:
+        out = []
+        for meta in sorted(self.root.glob("*/meta.json"), key=lambda p: -p.stat().st_mtime):
+            if not meta.parent.name.startswith("."):  # skip half-built temp folders
+                out.append(json.loads(meta.read_text()))
+        return out
+
+    def resolve(self, ref: str) -> str | None:
+        """Accept a repo id, 'owner/name', or a GitHub URL; return the newest matching id."""
+        ref = ref.strip()
+        if (self.root / ref.lower() / "meta.json").exists():
+            return ref.lower()
+        try:
+            slug = parse_github_url(ref).slug if "github.com" in ref else ref
+        except FetchError:
+            return None
+        for m in self.list():
+            if m["slug"].lower() == slug.lower():
+                return m["id"]
+        return None
+
+    def get(self, rid: str) -> RepoIndex:
+        with self._lock:
+            if rid not in self._indexes:
+                folder = self.root / rid
+                if not (folder / "meta.json").exists():
+                    raise KeyError(rid)
+                idx = RepoIndex.load(folder)
+                if idx.meta.get("embed_model") != settings.embed_model:
+                    # Query and code vectors must come from the same model, or search is garbage.
+                    raise KeyError(f"{rid} was indexed with {idx.meta.get('embed_model')}; re-index it")
+                self._indexes[rid] = idx
+            return self._indexes[rid]
+
+    def job(self, rid: str) -> Job | None:
+        return self._jobs.get(rid)
+
+    # ---- indexing ---------------------------------------------------------
+    def start(self, url: str, background: bool = True) -> Job:
+        """Resolve the commit, then index it (unless that commit is already indexed)."""
+        repo = parse_github_url(url)
+        with httpx.Client(timeout=60, follow_redirects=True) as client:
+            sha, ref = resolve_commit(repo, client)
+        rid = repo_id(repo, sha)
+        with self._lock:
+            existing = self._jobs.get(rid)
+            if existing and existing.status not in ("error",):
+                return existing
+            if (self.root / rid / "meta.json").exists():
+                job = Job(rid, repo.slug, "ready", "Already indexed")
+                self._jobs[rid] = job
+                return job
+            job = Job(rid, repo.slug)
+            self._jobs[rid] = job
+        args = (job, repo, sha, ref)
+        if background:
+            threading.Thread(target=self._run, args=args, daemon=True).start()
+        else:
+            self._run(*args)
+        return job
+
+    def _run(self, job: Job, repo: RepoRef, sha: str, ref: str) -> None:
+        folder = self.root / job.id
+        tmp = self.root / f".{job.id}.tmp"
+        try:
+            job.status = "downloading"
+            with httpx.Client(timeout=120, follow_redirects=True) as client:
+                files = download_files(repo, sha, client)
+
+            job.status, job.message = "chunking", f"{len(files)} files"
+            chunks = []
+            for path in sorted(files):
+                chunks.extend(chunk_file(path, files[path]))
+            if len(chunks) > settings.max_chunks:
+                raise FetchError(f"Repo has {len(chunks)} code pieces; this demo allows {settings.max_chunks}.")
+
+            shutil.rmtree(tmp, ignore_errors=True)
+            for path, text in files.items():
+                p = tmp / "files" / path
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text)
+
+            job.status, job.total = "embedding", len(chunks)
+
+            def progress(done, total):
+                job.done = done
+
+            meta = {
+                "id": job.id, "slug": repo.slug, "sha": sha, "ref": ref, "files": len(files),
+                "indexed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            RepoIndex.build(tmp, chunks, meta, progress)
+            shutil.rmtree(folder, ignore_errors=True)
+            tmp.rename(folder)  # appears all at once, never half-written
+            job.seconds = round(time.time() - job.started, 1)
+            job.status, job.message = "ready", f"{len(files)} files, {len(chunks)} pieces in {job.seconds}s"
+        except FetchError as e:
+            job.status, job.message = "error", str(e)
+        except Exception as e:  # noqa: BLE001 - report any failure to the user
+            traceback.print_exc()
+            job.status, job.message = "error", f"Indexing failed: {type(e).__name__}"
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def blob_url(meta: dict, path: str, start: int, end: int) -> str:
+    return f"https://github.com/{meta['slug']}/blob/{meta['sha']}/{path}#L{start}-L{end}"

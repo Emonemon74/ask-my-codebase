@@ -1,0 +1,25 @@
+{"question": "Where is the logged-in user checked for API requests?", "path": "backend/app/api/deps.py", "symbol": "get_current_user"}
+{"question": "How are passwords hashed before saving?", "path": "backend/app/core/security.py", "symbol": "get_password_hash"}
+{"question": "How is a password compared with the stored hash at login?", "path": "backend/app/core/security.py", "symbol": "verify_password"}
+{"question": "Where is the JWT access token created?", "path": "backend/app/core/security.py", "symbol": "create_access_token"}
+{"question": "Which endpoint does the login form call to get a token?", "path": "backend/app/api/routes/login.py", "symbol": "login_access_token"}
+{"question": "What happens when a user forgets their password?", "path": "backend/app/api/routes/login.py", "symbol": "recover_password"}
+{"question": "How is the password reset link token checked?", "path": "backend/app/utils.py", "symbol": "verify_password_reset_token"}
+{"question": "How are emails sent over SMTP?", "path": "backend/app/utils.py", "symbol": "send_email"}
+{"question": "Only admins can do some actions; where is that enforced?", "path": "backend/app/api/deps.py", "symbol": "get_current_active_superuser"}
+{"question": "Where is the database session opened for each request?", "path": "backend/app/api/deps.py", "symbol": "get_db"}
+{"question": "Where are environment variables and settings loaded?", "path": "backend/app/core/config.py", "symbol": "Settings"}
+{"question": "How is the first admin account created when the database starts?", "path": "backend/app/core/db.py", "symbol": "init_db"}
+{"question": "What fields does a user have in the database table?", "path": "backend/app/models.py", "symbol": "User"}
+{"question": "How does a user delete their own account?", "path": "backend/app/api/routes/users.py", "symbol": "delete_user_me"}
+{"question": "Where can someone sign up without being logged in?", "path": "backend/app/api/routes/users.py", "symbol": "register_user"}
+{"question": "How does the API list items with pagination?", "path": "backend/app/api/routes/items.py", "symbol": "read_items"}
+{"question": "Can a normal user edit an item that belongs to someone else?", "path": "backend/app/api/routes/items.py", "symbol": "update_item"}
+{"question": "How does the frontend know if someone is logged in?", "path": "frontend/src/hooks/useAuth.ts", "symbol": "isLoggedIn"}
+{"question": "Where is the access token stored in the browser after login?", "path": "frontend/src/hooks/useAuth.ts", "symbol": "useAuth"}
+{"question": "Where is the sign up page form?", "path": "frontend/src/routes/signup.tsx", "symbol": "SignUp"}
+{"question": "How does the user change their password in settings?", "path": "frontend/src/components/UserSettings/ChangePassword.tsx", "symbol": "ChangePassword"}
+{"question": "How is dark mode / theme switching handled?", "path": "frontend/src/components/theme-provider.tsx", "symbol": "ThemeProvider"}
+{"question": "How are API errors shown to the user as a toast?", "path": "frontend/src/utils.ts", "symbol": "handleError"}
+{"question": "How are database migrations run?", "path": "backend/app/alembic/env.py", "symbol": "run_migrations_online"}
+{"question": "Is there a health check endpoint?", "path": "backend/app/api/routes/utils.py", "symbol": "health_check"}

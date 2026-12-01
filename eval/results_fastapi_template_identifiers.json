@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "id": "fastapi__full-stack-fastapi-template__f8c6c147b12b",
+    "slug": "fastapi/full-stack-fastapi-template",
+    "sha": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+    "ref": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+    "files": 195,
+    "indexed_at": "2026-12-01T17:32:54Z",
+    "chunks": 1040,
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "dim": 384
+  },
+  "results": {
+    "keyword": {
+      "recall@1": 0.8,
+      "recall@5": 1.0,
+      "recall@10": 1.0,
+      "mrr@10": 0.8833333333333334,
+      "ms_per_query": 0.6
+    },
+    "dense": {
+      "recall@1": 0.8,
+      "recall@5": 0.8,
+      "recall@10": 0.9,
+      "mrr@10": 0.8142857142857143,
+      "ms_per_query": 23.7
+    },
+    "hybrid": {
+      "recall@1": 0.9,
+      "recall@5": 0.9,
+      "recall@10": 1.0,
+      "mrr@10": 0.9166666666666666,
+      "ms_per_query": 3.9
+    }
+  },
+  "misses": {
+    "keyword": [],
+    "dense": [
+      "where is SECRET_KEY used to decode tokens",
+      "where is the FIRST_SUPERUSER created"
+    ],
+    "hybrid": [
+      "where is SECRET_KEY used to decode tokens"
+    ]
+  }
+}
