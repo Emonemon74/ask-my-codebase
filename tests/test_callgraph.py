@@ -174,3 +174,18 @@ def test_self_call_to_unknown_parent_method_makes_no_guess():
     }
     g = CallGraph.build(files)
     assert not [e for e in g.edges if g.nodes[e.src].name == "A.go"]
+
+
+def test_go_capitalised_method_calls_are_not_guessed():
+    files = {
+        "context.go": "package chi\n\nfunc (x *Context) Reset() {\n}\n",
+        "compress.go": "package middleware\n\nfunc selectEncoder(w Writer) {\n\tencoder.Reset(w)\n}\n\nfunc keepRouting(m *Mux) {\n\tm.routeHTTP(1)\n}\n",
+        "mux.go": "package chi\n\nfunc (mx *Mux) routeHTTP(n int) {\n}\n",
+    }
+    e = edges(CallGraph.build(files))
+    assert not any(k[0] == "selectEncoder" for k in e)  # encoder.Reset is a gzip writer, not chi's Context.Reset
+    assert (
+        "keepRouting",
+        "routeHTTP",
+        "mux.go",
+    ) in e  # a camelCase method name is still linked (Go methods are named without the receiver)

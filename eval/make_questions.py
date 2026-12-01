@@ -23,6 +23,7 @@ from amc.config import settings
 from amc.registry import Registry
 
 HERE = Path(__file__).parent
+SKIP_PATHS = re.compile(r"(\.gen\.|generated|migrations?/|alembic/versions/|/ui/|examples?/|docs?/)")
 SINGLE_PROMPT = """You help build a code-search test set. Below is ONE function from the repository "{repo}".
 Write ONE question that a developer new to this repository might type into a search box, whose answer is this function.
 Rules:
@@ -110,7 +111,7 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
         and 6 <= n.end - n.start + 1 <= 70
         and not n.name.split(".")[-1].startswith("_")
         and counts[n.name.split(".")[-1]] == 1  # unique name: the gold answer is unambiguous
-        and not re.search(r"(\.gen\.|generated|migrations?/|alembic/versions/|/ui/|examples?/|docs?/)", n.path)
+        and not SKIP_PATHS.search(n.path)
     ]
     rng.shuffle(pool)
     per_file: dict[str, int] = {}
@@ -159,6 +160,8 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
             and counts[b.name.split(".")[-1]] == 1
             and not a.name.split(".")[-1].startswith("_")
             and not b.name.split(".")[-1].startswith("_")
+            and not SKIP_PATHS.search(a.path)
+            and not SKIP_PATHS.search(b.path)
         ):
             pairs.append((a, b))
     rng.shuffle(pairs)

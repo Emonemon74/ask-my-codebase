@@ -60,6 +60,9 @@ useState useEffect useRef useMemo useCallback useContext Object Array String Num
 fmt make new len cap panic recover printf sprintf""".split()
 )
 DISTINCT = re.compile(r"_[A-Za-z0-9]|[a-z][A-Z]|^[A-Z][a-z]+[A-Z]|^[A-Z][a-z]{3,}")
+# For obj.method() the bar is higher: Go/Java/C# capitalise every public method (Reset, Value, Close), so a
+# capitalised word says nothing; require an underscore or a camelCase hump (load_payload, sendFile, routeHTTP).
+MEMBER_DISTINCT = re.compile(r"_[A-Za-z0-9]|[a-z][A-Z]")
 IMPORT_LINE = re.compile(r"^\s*(from\s+\S+\s+import|import\s|use\s|#include|.*\brequire\(|export\s+.*\bfrom\b)")
 MAX_IMPACT = 200
 # Calls only cross between files of the same language family.
@@ -72,7 +75,7 @@ def _family(path: str) -> str:
 
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-VERSION = 3  # bump when resolution rules change, so cached graphs are rebuilt
+VERSION = 4  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
@@ -383,8 +386,8 @@ class CallGraph:
                     if not targets:
                         continue
                     how = "import"
-                if not targets and member and not DISTINCT.search(name):
-                    continue  # `obj.save()` could be anything; don't guess
+                if not targets and member and not MEMBER_DISTINCT.search(name):
+                    continue  # `obj.save()` / `w.Reset()` could be anything; don't guess
                 if not targets:
                     targets, how = [i for i in cands if nodes[i].path == path], "same-file"
                 if not targets and name in import_words:
