@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
+    # Opt-in pacing for batch scripts (eval): keep estimated tokens per rolling minute under this. 0 = off.
+    # Groq's free tier allows 8,000 tokens/minute; firing faster only buys rate-limit errors and back-offs.
+    llm_tokens_per_minute: int = 0
 
     # Optional: raises GitHub's API limit from 60 to 5000 requests/hour.
     github_token: str = ""

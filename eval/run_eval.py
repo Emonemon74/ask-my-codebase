@@ -158,6 +158,7 @@ def main() -> None:
 
     repos_cfg = json.loads((HERE / "repos.json").read_text())
     settings.rewrite_cache = str(HERE / "rewrite_cache.json")  # committed, so results reproduce without a key
+    settings.llm_tokens_per_minute = settings.llm_tokens_per_minute or 7000
     reg = Registry()
     questions = load_questions([r for r in args.repos.split(",") if r] or None)
     configs = [parse_config(c) for c in args.configs.split(",")]

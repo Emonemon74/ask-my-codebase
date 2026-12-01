@@ -150,6 +150,18 @@ def _definition(node):
         return node, False
     if t in TYPES:
         return node, True
+    if t == "expression_statement":  # res.json = function json(obj) {...};  exports.parse = (s) => {...}
+        for child in node.named_children:
+            if child.type != "assignment_expression":
+                continue
+            left, right = child.child_by_field_name("left"), child.child_by_field_name("right")
+            if (
+                left is not None
+                and right is not None
+                and left.type in ("member_expression", "identifier")
+                and right.type in ("function_expression", "arrow_function", "function", "generator_function")
+            ):
+                return node, False
     if t in ("lexical_declaration", "variable_declaration"):  # const handler = () => {...}
         for d in node.named_children:
             v = d.child_by_field_name("value")
@@ -163,6 +175,15 @@ def _definition(node):
 
 
 def _name(node) -> str:
+    if node.type == "expression_statement":  # the assigned-to name: res.json, app.use, exports.parse
+        for child in node.named_children:
+            if child.type == "assignment_expression":
+                left = child.child_by_field_name("left")
+                text = _text(left)
+                for prefix in ("module.exports.", "exports."):
+                    if text.startswith(prefix):
+                        text = text[len(prefix) :]
+                return text[:80]
     n = node.child_by_field_name("name")
     if n is None and node.type in ("lexical_declaration", "variable_declaration"):
         decl = next((d for d in node.named_children if d.type == "variable_declarator"), None)

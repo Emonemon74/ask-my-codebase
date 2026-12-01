@@ -142,3 +142,26 @@ def test_split_is_deterministic_and_balanced():
     assert [make_questions.split_of(q) for q in qs] == [make_questions.split_of(q) for q in qs]
     dev = sum(make_questions.split_of(q) == "dev" for q in qs)
     assert 150 < dev < 250
+
+
+def test_token_pacer_waits_when_the_minute_budget_is_used(monkeypatch):
+    clock = {"t": 1000.0}
+    slept = []
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock["t"])
+
+    def fake_sleep(s):
+        slept.append(s)
+        clock["t"] += s
+
+    monkeypatch.setattr(llm.time, "sleep", fake_sleep)
+    p = llm.TokenPacer()
+    assert p.wait(5000, 7000) == 0  # fits
+    clock["t"] += 10
+    assert p.wait(1500, 7000) == 0  # 6500 used, still fits
+    waited = p.wait(1000, 7000)  # 7500 > 7000: must wait until the first call leaves the window
+    assert slept and 49 < waited < 51
+    assert p.wait(9000, 7000) >= 0  # a single call bigger than the budget still goes (alone)
+
+
+def test_estimate_tokens():
+    assert llm.estimate_tokens([{"role": "user", "content": "x" * 350}], 100) == 200

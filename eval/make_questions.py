@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from amc import callgraph, llm
+from amc.config import settings
 from amc.registry import Registry
 
 HERE = Path(__file__).parent
@@ -85,6 +86,7 @@ def ask(prompt: str) -> str | None:
 
 
 def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
+    settings.llm_tokens_per_minute = settings.llm_tokens_per_minute or 7000  # stay under the free tier's 8k/min
     repos = json.loads((HERE / "repos.json").read_text())
     reg = Registry()
     rid = reg.start(repos[repo_name]["url"], background=False).id
@@ -127,7 +129,6 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
         if sum(1 for r in rows if r["type"] == "single") >= n_single + 4:
             break
         q = ask(SINGLE_PROMPT.format(repo=idx.meta["slug"], path=n.path, code=code_of(n)))
-        time.sleep(1.5)
         if not q or leaks_name(q, n.name):
             continue
         rows.append(
@@ -169,7 +170,6 @@ def main(repo_name: str, n_single: int, n_multi: int, seed: int = 7) -> None:
                 repo=idx.meta["slug"], path_a=a.path, code_a=code_of(a), path_b=b.path, code_b=code_of(b)
             )
         )
-        time.sleep(1.5)
         if not q or leaks_name(q, a.name) or leaks_name(q, b.name):
             continue
         rows.append(

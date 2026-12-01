@@ -144,3 +144,40 @@ def test_code_token_and_test_path_detection():
     assert TEST_PATH.search("backend/tests/api/test_users.py")
     assert TEST_PATH.search("src/auth.test.ts")
     assert not TEST_PATH.search("src/contest/app.py")
+
+
+JS_ASSIGN = """\
+var res = Object.create(http.ServerResponse.prototype)
+
+res.json = function json(obj) {
+  var body = stringify(obj)
+  return this.send(body)
+}
+
+app.use = function use(fn) {
+  return this
+}
+
+exports.parse = (s) => s.trim()
+module.exports.shout = function (s) { return s.toUpperCase() }
+module.exports = function createApplication() { return {} }
+const notAFunction = 42
+res.header = 'x'
+"""
+
+
+def test_javascript_assigned_functions_are_named_definitions():
+    chunks = chunk_file("lib/response.js", JS_ASSIGN)
+    named = {c.name: c for c in chunks if c.name}
+    assert set(named) == {"res.json", "app.use", "parse", "shout", "module.exports"}
+    assert named["res.json"].kind == "function" and named["res.json"].start == 3 and named["res.json"].end == 6
+    assert "return this.send(body)" in named["res.json"].text
+
+
+def test_assigned_functions_become_call_graph_nodes():
+    from amc.callgraph import CallGraph
+
+    files = {"lib/response.js": JS_ASSIGN, "lib/app.js": "function boot() {\n  return app.use(1)\n}\n"}
+    g = CallGraph.build(files)
+    names = {n.name for n in g.nodes if n.kind != "module"}
+    assert {"res.json", "app.use", "boot"} <= names

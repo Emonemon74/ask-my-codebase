@@ -1,6 +1,9 @@
 """Turn search hits into a plain-English answer that cites files and lines."""
 
 import re
+import threading
+import time
+from collections import deque
 from typing import Any, cast
 
 from openai import OpenAI
@@ -42,6 +45,42 @@ def build_context(hits: list[Hit]) -> str:
     return "\n\n".join(parts)
 
 
+class TokenPacer:
+    """Rolling one-minute token budget. `wait()` blocks until a call of `tokens` fits under the limit."""
+
+    def __init__(self) -> None:
+        self.window: deque[tuple[float, int]] = deque()
+        self.lock = threading.Lock()
+
+    def wait(self, tokens: int, limit: int) -> float:
+        waited = 0.0
+        while True:
+            with self.lock:
+                now = time.monotonic()
+                while self.window and now - self.window[0][0] > 60:
+                    self.window.popleft()
+                used = sum(t for _, t in self.window)
+                if used + tokens <= limit or not self.window:
+                    self.window.append((now, tokens))
+                    return waited
+                pause = 60 - (now - self.window[0][0]) + 0.05
+            time.sleep(pause)
+            waited += pause
+
+
+_pacer = TokenPacer()
+
+
+def estimate_tokens(msgs: list[dict], max_tokens: int) -> int:
+    """Rough count: ~3.5 characters per token for the prompt, plus the reply budget."""
+    return int(sum(len(str(m.get("content", ""))) for m in msgs) / 3.5) + max_tokens
+
+
+def _pace(msgs: list[dict], max_tokens: int) -> None:
+    if settings.llm_tokens_per_minute > 0:
+        _pacer.wait(estimate_tokens(msgs, max_tokens), settings.llm_tokens_per_minute)
+
+
 def _typed(msgs: list[dict]) -> list[ChatCompletionMessageParam]:
     return cast(list[ChatCompletionMessageParam], msgs)
 
@@ -52,6 +91,7 @@ def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> s
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
     extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_mode else {}
+    _pace(msgs, max_tokens)
     try:
         r = client.chat.completions.create(
             model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
@@ -101,6 +141,7 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200):
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
+    _pace(msgs, max_tokens)
     try:
         stream = client.chat.completions.create(
             model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True

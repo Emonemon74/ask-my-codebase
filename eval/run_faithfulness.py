@@ -77,6 +77,7 @@ def main() -> None:
 
     repos_cfg = json.loads((HERE / "repos.json").read_text())
     settings.rewrite_cache = str(HERE / "rewrite_cache.json")
+    settings.llm_tokens_per_minute = settings.llm_tokens_per_minute or 7000
     cfg = parse_config(args.config)
     reg = Registry()
     qs = [q for q in load_questions(None) if q["split"] == args.split and q["type"] == "single"]
@@ -119,7 +120,6 @@ def main() -> None:
             f"{sum(c.get('support') == 'yes' for c in cited_claims)} fully supported",
             flush=True,
         )
-        time.sleep(3)
 
     claims = [c for r in rows for c in r["claims"]]
     cited_claims = [c for c in claims if c.get("cites")]

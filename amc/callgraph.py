@@ -72,7 +72,7 @@ def _family(path: str) -> str:
 
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-VERSION = 2  # bump when resolution rules change, so cached graphs are rebuilt
+VERSION = 3  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
