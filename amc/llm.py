@@ -68,7 +68,8 @@ class TokenPacer:
             waited += pause
 
 
-_pacer = TokenPacer()
+_pacers: dict[str, TokenPacer] = {}  # Groq counts the token budget per model
+last_call_ms = 0.0  # duration of the most recent chat() API call, excluding any pacing wait
 
 
 def estimate_tokens(msgs: list[dict], max_tokens: int) -> int:
@@ -76,30 +77,35 @@ def estimate_tokens(msgs: list[dict], max_tokens: int) -> int:
     return int(sum(len(str(m.get("content", ""))) for m in msgs) / 3.5) + max_tokens
 
 
-def _pace(msgs: list[dict], max_tokens: int) -> None:
+def _pace(msgs: list[dict], max_tokens: int, model: str) -> None:
     if settings.llm_tokens_per_minute > 0:
-        _pacer.wait(estimate_tokens(msgs, max_tokens), settings.llm_tokens_per_minute)
+        pacer = _pacers.setdefault(model, TokenPacer())
+        pacer.wait(estimate_tokens(msgs, max_tokens), settings.llm_tokens_per_minute)
 
 
 def _typed(msgs: list[dict]) -> list[ChatCompletionMessageParam]:
     return cast(list[ChatCompletionMessageParam], msgs)
 
 
-def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False) -> str:
+def chat(msgs: list[dict], max_tokens: int = 1200, json_mode: bool = False, model: str | None = None) -> str:
     """One chat completion; every failure becomes LLMUnavailable with a message fit for users."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
     extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_mode else {}
-    _pace(msgs, max_tokens)
+    model = model or settings.llm_model
+    _pace(msgs, max_tokens, model)
+    global last_call_ms
+    started = time.perf_counter()
     try:
         r = client.chat.completions.create(
-            model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
+            model=model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, **extra
         )
     except Exception as e:
         if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
             raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
         raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
+    last_call_ms = (time.perf_counter() - started) * 1000
     return r.choices[0].message.content or ""
 
 
@@ -141,7 +147,7 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200):
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
     client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
-    _pace(msgs, max_tokens)
+    _pace(msgs, max_tokens, settings.llm_model)
     try:
         stream = client.chat.completions.create(
             model=settings.llm_model, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True

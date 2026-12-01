@@ -57,10 +57,10 @@ def excerpt_block(hits, only: set[int] | None = None, limit: int = 1300) -> str:
     return "\n\n".join(out)
 
 
-def call(msgs, json_mode=False, tries=6):
+def call(msgs, json_mode=False, tries=6, model=None):
     for attempt in range(tries):
         try:
-            return llm.chat(msgs, max_tokens=1500, json_mode=json_mode)
+            return llm.chat(msgs, max_tokens=1500, json_mode=json_mode, model=model)
         except llm.LLMUnavailable:
             time.sleep(10 * (attempt + 1))  # free-tier limits: back off and retry
     raise RuntimeError("AI unavailable after retries")
@@ -71,6 +71,7 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=24)
     ap.add_argument("--config", default="baseline")
     ap.add_argument("--split", default="test")
+    ap.add_argument("--judge-model", default="qwen/qwen3.8-27b", help="a different model family than the answerer")
     ap.add_argument("--out", default=None)
     ap.add_argument("--audit", type=int, default=0, help="print this many random judged claims for a human check")
     args = ap.parse_args()
@@ -108,6 +109,7 @@ def main() -> None:
                     }
                 ],
                 json_mode=True,
+                model=args.judge_model,
             )
         )
         claims = [c for c in verdict.get("claims", []) if isinstance(c, dict)]

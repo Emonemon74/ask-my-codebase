@@ -79,7 +79,9 @@ def ask(prompt: str) -> str | None:
         try:
             raw = llm.chat([{"role": "user", "content": prompt}], max_tokens=300, json_mode=True)
             return str(json.loads(raw).get("question", "")).strip() or None
-        except llm.LLMUnavailable:
+        except llm.LLMUnavailable as e:
+            if "RateLimit" not in str(e):
+                return None  # a bad request (e.g. the model failed JSON validation) won't succeed on retry
             time.sleep(8 * (attempt + 1))  # free-tier rate limit: wait and retry
         except (json.JSONDecodeError, ValueError):
             return None
