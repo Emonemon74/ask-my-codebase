@@ -150,6 +150,25 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 - At most `MAX_REPOS` (40) indexes are kept; the oldest are deleted first.
 - Cached call graphs and tours carry a logic version, so they're rebuilt automatically after an upgrade.
 
+## Deploy
+
+The Docker image is self-contained (embedding model and parsers are baked in at build time). Needs **at least
+1 GB RAM**: indexing peaks around 820 MB. Set `LLM_API_KEY` as a secret; `TRUSTED_PROXIES=1` is already set in
+the Dockerfile for one platform proxy in front.
+
+**Railway** (`railway.json` is included):
+```bash
+railway init                               # or `railway link` to an existing project
+railway variable set LLM_API_KEY --stdin   # paste your Groq key (stays out of shell history)
+railway volume add -m /app/data            # keep indexes across deploys
+railway up                                 # build the Dockerfile and deploy
+railway domain                             # get a public URL
+```
+**Render:** `render.yaml` is a blueprint (standard plan, 5 GB disk at `/app/data`).
+
+Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 -> 5000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
+`MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL` (see `amc/config.py`).
+
 ## Development
 
 ```bash

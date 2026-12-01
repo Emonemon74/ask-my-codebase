@@ -1,0 +1,17 @@
+# Render blueprint (alternative to Railway). Indexing peaks around 820 MB RAM, so use a plan with >= 1 GB:
+# Render's free/starter plans have 512 MB and will run out of memory while indexing.
+services:
+  - type: web
+    name: ask-my-codebase
+    runtime: docker
+    plan: standard
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: LLM_API_KEY
+        sync: false          # set it in the dashboard; never commit it
+      - key: TRUSTED_PROXIES
+        value: "1"
+    disk:
+      name: data
+      mountPath: /app/data   # indexes survive restarts and redeploys
+      sizeGB: 5
