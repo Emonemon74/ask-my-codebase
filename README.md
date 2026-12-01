@@ -127,6 +127,14 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 - At most `MAX_REPOS` (40) indexes are kept; the oldest are deleted first.
 - Cached call graphs and tours carry a logic version, so they're rebuilt automatically after an upgrade.
 
+## Development
+
+```bash
+uv sync
+uv run pre-commit install      # once: lint + format + types + tests run before every commit
+uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest -q
+```
+
 ## Tests
 
 ```bash

@@ -115,3 +115,23 @@ def test_stale_tour_cache_is_regenerated(idx, monkeypatch):
     (idx.folder / "overview.json").write_text(json.dumps({"tour": {"summary": "OLD"}}))
     monkeypatch.setattr(overview.llm, "chat", lambda *a, **k: json.dumps({"summary": "NEW", "start_here": []}))
     assert overview.get_overview(idx)["tour"]["summary"] == "NEW"
+
+
+# ---- only a few indexes stay in memory --------------------------------
+def test_loaded_indexes_are_an_lru(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "max_loaded_indexes", 4)
+    monkeypatch.setattr(index_mod, "embed", lambda texts, query=False: np.ones((len(texts), 4), dtype="float32") / 2)
+    reg = Registry(tmp_path)
+    for i in range(5):
+        folder = tmp_path / "repos" / f"r{i}"
+        chunks = chunk_file("a.py", "def fn_a():\n    return 1\n")
+        RepoIndex.build(
+            folder, chunks, {"id": f"r{i}", "slug": f"o/r{i}", "sha": "x", "embed_model": settings.embed_model}
+        )
+    for i in range(5):
+        reg.get(f"r{i}")
+    assert list(reg._indexes) == ["r1", "r2", "r3", "r4"]  # r0 was least recently used
+    reg.get("r1")  # touching r1 makes r2 the next to go
+    reg.get("r0")
+    assert list(reg._indexes) == ["r3", "r4", "r1", "r0"]
+    assert reg.get("r2").meta["id"] == "r2"  # evicted ones simply reload from disk

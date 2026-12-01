@@ -5,6 +5,7 @@ import shutil
 import threading
 import time
 import traceback
+from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -39,7 +40,7 @@ class Registry:
     def __init__(self, root: Path | None = None):
         self.root = Path(root or settings.data_dir) / "repos"
         self.root.mkdir(parents=True, exist_ok=True)
-        self._indexes: dict[str, RepoIndex] = {}
+        self._indexes: OrderedDict[str, RepoIndex] = OrderedDict()  # least recently used first
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(max(1, settings.max_parallel_jobs))
@@ -77,6 +78,9 @@ class Registry:
                     # Query and code vectors must come from the same model, or search is garbage.
                     raise KeyError(f"{rid} was indexed with {idx.meta.get('embed_model')}; re-index it")
                 self._indexes[rid] = idx
+                while len(self._indexes) > max(1, settings.max_loaded_indexes):
+                    self._indexes.popitem(last=False)  # drop the least recently used (reloads from disk if asked again)
+            self._indexes.move_to_end(rid)
             return self._indexes[rid]
 
     def job(self, rid: str) -> Job | None:

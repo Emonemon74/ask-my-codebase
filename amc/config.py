@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     max_files: int = 4000
     max_chunks: int = 20000
     max_repos: int = 40  # oldest indexed repos are deleted beyond this (keeps a public server's disk bounded)
+    max_loaded_indexes: int = 4  # indexes kept in RAM at once; the rest reload from disk on demand
     max_parallel_jobs: int = 1  # indexing is CPU/RAM heavy; others wait in a queue
     # Number of reverse proxies in front of the app (Railway/Render/nginx = 1). The client IP for rate
     # limiting is taken that many entries from the RIGHT of X-Forwarded-For, which a visitor can't fake.
