@@ -1,0 +1,21 @@
+### dev: 66 single-hop + 14 multi-hop questions, 5 repos
+config                       R@1   R@5   MRR | all@8 cov@8 |     p50     p95 | change in R@5/cov@8 vs first config (95% interval)
+baseline                     44%   77%  0.57 |   29%   57% |     6ms     8ms | 
+rewrite                      45%   77%  0.59 |   36%   61% |   738ms  2861ms | +0.6% [+0.0%, +1.9%] within noise
+rerank=minilm6:15            36%   71%  0.51 |   29%   57% |   395ms   585ms | -5.0% [-12.5%, +2.5%] within noise
+rerank=minilm6:15:fuse       44%   80%  0.59 |   29%   57% |   440ms   635ms | +2.5% [-2.5%, +7.5%] within noise
+rerank=jina-v2:15:fuse       50%   82%  0.64 |   36%   61% |  3175ms  4223ms | +4.4% [+0.6%, +9.4%] better
+both=minilm6:15:fuse         44%   80%  0.59 |   29%   57% |  1136ms  3392ms | +2.5% [-2.5%, +7.5%] within noise
+
+### dev, jina-v2 with fewer candidates (same 80 questions)
+config                       R@1   R@5   MRR | all@8 cov@8 |     p50     p95 | change in R@5/cov@8 vs first config (95% interval)
+baseline                     44%   77%  0.57 |   29%   57% |     5ms     9ms |
+rerank=jina-v2:10:fuse       48%   82%  0.63 |   36%   61% |  2348ms  3280ms | +4.4% [+0.6%, +9.4%] better
+rerank=jina-v2:6:fuse        45%   80%  0.61 |   36%   61% |  1422ms  1827ms | +3.1% [+0.0%, +7.5%] within noise
+
+### test (held out, run once with the 4 finalists chosen on dev)
+config                       R@1   R@5   MRR | all@8 cov@8 |     p50     p95 | change in R@5/cov@8 vs first config (95% interval)
+baseline                     36%   76%  0.54 |   71%   86% |     6ms     8ms |
+rewrite                      36%   76%  0.53 |   71%   86% |   970ms  3071ms | +0.0% [+0.0%, +0.0%] within noise
+rerank=minilm6:15:fuse       45%   76%  0.60 |   57%   64% |   614ms   860ms | -3.8% [-10.0%, +0.0%] within noise
+rerank=jina-v2:10:fuse       36%   76%  0.56 |   71%   86% |  2171ms  2589ms | +0.0% [+0.0%, +0.0%] within noise

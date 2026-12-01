@@ -33,6 +33,18 @@ Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). 
 
 After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
 
+## Does query rewriting or a reranker help? (measured: no)
+
+120 questions over 5 repos in 4 languages (Python, TypeScript, JavaScript, Go), split into a dev half for every
+choice and a held-out test half run once. On dev, the code-aware `jina-reranker-v2` looked significantly better
+(+4.4% R@5), but on the held-out half it added nothing while costing ~2.2 s per question; query rewriting and a
+small MiniLM reranker were within noise. **So the default stays the 6 ms FAISS + BM25 search**; both options remain
+as settings. Building this eval also found and fixed three real bugs (JavaScript `res.json = function () {}`
+functions were invisible, Go `x.Reset()` calls were linked to the wrong `Reset`, inflated latency numbers).
+Answers cite well: on 14 held-out questions, 96% of claims carry a citation and 91% of cited claims are supported
+by the excerpt they cite (judged by a different model, 10/10 spot-checked by hand).
+Full tables, method and caveats: [`eval/README.md`](eval/README.md).
+
 ## Change impact ("what will this PR break? which tests should I run?")
 
 Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_impact`) and get, from the call graph:
@@ -165,6 +177,10 @@ railway up                                 # build the Dockerfile and deploy
 railway domain                             # get a public URL
 ```
 **Render:** `render.yaml` is a blueprint (standard plan, 5 GB disk at `/app/data`).
+
+**AI budget:** Groq's free tier gives the main model about 200k tokens/day (~30 answers). When it runs out, answers
+automatically come from `LLM_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`), each with its
+own budget. For real traffic, use a paid key.
 
 Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 -> 5000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
 `MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL` (see `amc/config.py`).

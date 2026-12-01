@@ -1,0 +1,713 @@
+{
+  "summary": {
+    "config": "baseline",
+    "answer_models": [
+      "openai/gpt-oss-120b",
+      "qwen/qwen3.8-27b"
+    ],
+    "judge_model": "openai/gpt-oss-20b",
+    "answers": 14,
+    "claims": 70,
+    "cited_claims": 67,
+    "citation_precision_strict": 0.9104477611940298,
+    "citation_precision_lenient": 0.9402985074626866,
+    "uncited_claims": 0.042857142857142816
+  },
+  "rows": [
+    {
+      "repo": "express",
+      "question": "How do I create a property with a getter that is configurable and enumerable on an object?",
+      "answer_model": "openai/gpt-oss-120b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "Use **`Object.defineProperty`** and give the descriptor a `get` function together with `configurable: true` and `enumerable: true`.\n\n```js\nObject.defineProperty(obj, 'myProp', {\n  configurable: true,\n  enumerable:   true,\n  get: function () {\n    // \u2026compute value\u2026\n    return value;\n  }\n});\n```\n\nThe Express codebase does exactly this in two places:\n\n* The helper `defineGetter` wraps `Object.defineProperty` with those flags\u202f\u2014\u202fsee `lib/request.js`[1].  \n* `app.init` creates the lazy\u2011loaded `router` property the same way, setting `configurable` and `enumerable` to `true`[3].\n\nSo, to add a configurable, enumerable getter to any object, call `Object.defineProperty` with a descriptor that includes `get`, `configurable: true`, and `enumerable: true`.",
+      "claims": [
+        {
+          "claim": "Use Object.defineProperty and give the descriptor a get function together with configurable: true and enumerable: true to create a property with a getter that is configurable and enumerable.",
+          "cites": [],
+          "support": "none"
+        },
+        {
+          "claim": "The helper defineGetter wraps Object.defineProperty with those flags \u2014 see lib/request.js[1].",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "app.init creates the lazy\u2011loaded router property the same way, setting configurable and enumerable to true[3].",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        3
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the router wrap multiple middleware functions around a final endpoint handler?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The router wraps multiple middleware functions around a final endpoint handler by iterating through the middleware slice in **reverse order**, wrapping the endpoint handler first, then each preceding middleware around the result.\n\nThis is implemented in `chain.go` -> `chain` [3]:\n1.  If there are no middlewares, it returns the endpoint handler directly [3].\n2.  It starts with the **last** middleware in the slice, wrapping the endpoint handler: `h = middlewares[len(middlewares)-1](endpoint)` [3].\n3.  It then iterates backwards from the second-to-last middleware down to the first, wrapping the current handler `h` with each middleware: `h = middlewares[i](h)` [3].\n4.  The final wrapped handler is returned [3].\n\nThis `chain` function is called by `chain.go` -> `Middlewares.Handler` [8], which constructs a `ChainHandler` using the result of `chain(mws, h)` [8]. The `Mux` router uses this mechanism when building its final handler stack (e.g., in `mux.go` -> `With` [1], which creates an inline mux with a combined middleware stack that eventually gets chained).",
+      "claims": [
+        {
+          "claim": "The router wraps multiple middleware functions around a final endpoint handler by iterating through the middleware slice in reverse order, wrapping the endpoint handler first, then each preceding middleware around the result.",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If there are no middlewares, it returns the endpoint handler directly.",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It starts with the last middleware in the slice, wrapping the endpoint handler: h = middlewares[len(middlewares)-1](endpoint).",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It then iterates backwards from the second-to-last middleware down to the first, wrapping the current handler h with each middleware: h = middlewares[i](h).",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The final wrapped handler is returned.",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The chain function is called by Middlewares.Handler.",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Middlewares.Handler constructs a ChainHandler using the result of chain(mws, h).",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The Mux router uses this mechanism when building its final handler stack (e.g., in mux.go -> With, which creates an inline mux with a combined middleware stack that eventually gets chained).",
+          "cites": [
+            1
+          ],
+          "support": "partly"
+        }
+      ],
+      "cited": [
+        1,
+        3,
+        8
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the middleware extract a valid IP address from a remote address string?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The middleware extracts a valid IP from a remote address string using the `parseRemoteAddr` function in `middleware/client_ip.go` [4].\n\n*   **Host Extraction**: It first attempts to split the input string into host and port using `net.SplitHostPort`. If this fails (e.g., if the input is already a bare IP), it treats the entire string as the host [4].\n*   **Parsing**: It parses the extracted host into a `netip.Addr` using `netip.ParseAddr` [4].\n*   **Normalization**: If parsing succeeds, it calls `.Unmap()` on the resulting address to fold any v4-mapped IPv6 addresses (e.g., `::ffff:a.b.c.d`) into plain IPv4 addresses [4].\n*   **Zone Preservation**: Unlike header-sourced IPs, this function preserves the IPv6 zone ID, as link-local connections may legitimately contain one [4].\n\nThis function is used by `ClientIPFromRemoteAddr` to store the IP in the request context [7] and by `untrustedPeer` to validate the TCP peer against trusted prefixes [8].",
+      "claims": [
+        {
+          "claim": "The middleware extracts a valid IP from a remote address string using the parseRemoteAddr function in middleware/client_ip.go",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Host Extraction: It first attempts to split the input string into host and port using net.SplitHostPort. If this fails (e.g., if the input is already a bare IP), it treats the entire string as the host",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Parsing: It parses the extracted host into a netip.Addr using netip.ParseAddr",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Normalization: If parsing succeeds, it calls .Unmap() on the resulting address to fold any v4-mapped IPv6 addresses (e.g., ::ffff:a.b.c.d) into plain IPv4 addresses",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Zone Preservation: Unlike header-sourced IPs, this function preserves the IPv6 zone ID, as link-local connections may legitimately contain one",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "This function is used by ClientIPFromRemoteAddr to store the IP in the request context",
+          "cites": [
+            7
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "and by untrustedPeer to validate the TCP peer against trusted prefixes",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        4,
+        7,
+        8
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the router determine which handler to use when no route matches the request?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The router determines the handler for unmatched requests by checking for a custom `notFoundHandler` on the `Mux` instance; if none is set, it falls back to the standard library's `http.NotFound`.\n\n*   **`mux.go` -> `NotFoundHandler`**: This function returns the custom handler if `mx.notFoundHandler` is not nil, otherwise it returns `http.NotFound` [8].\n*   **Usage in `SupressNotFound`**: The middleware `SupressNotFound` explicitly calls `router.NotFoundHandler().ServeHTTP(w, r)` when `rctx.Routes.Match` returns false, ensuring the request is terminated with the appropriate 404 response without proceeding to the next middleware [2].",
+      "claims": [
+        {
+          "claim": "The router determines the handler for unmatched requests by checking for a custom `notFoundHandler` on the `Mux` instance; if none is set, it falls back to the standard library's `http.NotFound`.",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `NotFoundHandler` function returns the custom handler if `mx.notFoundHandler` is not nil, otherwise it returns `http.NotFound`.",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `SupressNotFound` middleware explicitly calls `router.NotFoundHandler().ServeHTTP(w, r)` when `rctx.Routes.Match` returns false, ensuring the request is terminated with a 404 response without proceeding to the next middleware.",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        2,
+        8
+      ]
+    },
+    {
+      "repo": "express",
+      "question": "How does Express start an HTTP server and handle a single error callback?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "Express starts an HTTP server by calling `app.listen()`, which wraps the application in an `http.Server` instance. The method accepts a port, optional hostname/backlog, and a callback that is invoked when the server is ready or when an error occurs.\n\n- **Server Creation**: `app.listen()` returns an `http.Server` object, as demonstrated in tests where `server.close(done)` is called on the returned object [6].\n- **Callback Handling**: The callback is invoked once when the server starts listening or if an error (like `EADDRINUSE`) occurs during startup [6].\n- **Error Propagation**: If the port is already in use, the callback receives an error object with a `code` property (e.g., `EADDRINUSE`) [6].\n- **Single Invocation**: The callback is guaranteed to be invoked only once, even if an error is emitted after the server has started listening [6].\n- **Usage Pattern**: In examples, `app.listen(3000)` is typically called when the module is executed directly (not required as a dependency), followed by a `console.log` to confirm startup [1][3][4][5][7].",
+      "claims": [],
+      "cited": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "repo": "click",
+      "question": "How to create a decorator that passes the nearest context object of a specific type?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "To create a decorator that passes the nearest context object of a specific type, use the `make_pass_decorator` function from `click.decorators` [1].\n\nKey details:\n- **Function**: `make_pass_decorator(object_type, ensure=False)` in `src/click/decorators.py` [1].\n- **Behavior**: It generates a decorator that finds the innermost context object matching `object_type` using `Context.find_object` [1][2].\n- **Usage**: Apply the generated decorator to your command function. For example:\n  ```python\n  pass_repo = click.make_pass_decorator(Repo)\n  \n  @click.command()\n  @pass_repo\n  def cp(repo):\n      # repo is the nearest Repo instance in the context\n  ```\n- **Error Handling**: If no object of the specified type is found in the context hierarchy, it raises a `RuntimeError` [1].\n- **Alternative**: If you want the object to be created automatically if missing, pass `ensure=True` to use `Context.ensure_object` instead [1][4][8].",
+      "claims": [
+        {
+          "claim": "To create a decorator that passes the nearest context object of a specific type, use the `make_pass_decorator` function from `click.decorators`",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Function: `make_pass_decorator(object_type, ensure=False)` in `src/click/decorators.py`",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Behavior: It generates a decorator that finds the innermost context object matching `object_type` using `Context.find_object`",
+          "cites": [
+            1,
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Usage: Apply the generated decorator to your command function. For example: ...",
+          "cites": [],
+          "support": "none"
+        },
+        {
+          "claim": "Error Handling: If no object of the specified type is found in the context hierarchy, it raises a `RuntimeError`",
+          "cites": [
+            1
+          ],
+          "support": "no"
+        },
+        {
+          "claim": "Alternative: If you want the object to be created automatically if missing, pass `ensure=True` to use `Context.ensure_object` instead",
+          "cites": [
+            1,
+            4,
+            8
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        4,
+        8
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the terminal middleware conditionally apply ANSI color codes to log output?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The terminal middleware conditionally applies ANSI color codes by checking two conditions before writing the color escape sequence: the `IsTTY` flag must be true, and the `useColor` parameter passed to the writer function must be true.\n\n- **TTY Detection**: The `IsTTY` variable is set in the `init` function in `middleware/terminal.go` [5]. It checks if `os.Stdout` is a character device using `os.Stdout.Stat()` and `fi.Mode()&m == m` to determine if the output is a terminal [5].\n- **Color Writing Logic**: The `cW` function in `middleware/terminal.go` [1] handles the actual writing. It only writes the ANSI color code (`w.Write(color)`) if both `IsTTY` and `useColor` are true [1]. It then writes the formatted string and appends the reset code (`w.Write(reset)`) under the same conditions [1].\n- **Color Definitions**: The ANSI escape sequences for various colors (e.g., `bBlue`, `nGreen`) are defined as byte slices in `middleware/terminal.go` [2].\n- **Usage in Logger**: The `defaultLogEntry.Write` method in `middleware/logger.go` [8] calls `cW` with `l.useColor` to colorize HTTP status codes and elapsed times based on their values [8]. The `useColor` field is part of the `defaultLogEntry` struct [6].\n- **Platform Consideration**: The `init` function in `middleware/logger.go` [3] sets `NoColor` to `true` (disabling color) if the OS is Windows, which influences the `useColor` flag passed to the logger [3].",
+      "claims": [
+        {
+          "claim": "The terminal middleware conditionally applies ANSI color codes by checking two conditions before writing the color escape sequence: the `IsTTY` flag must be true, and the `useColor` parameter passed to the writer function must be true.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `IsTTY` variable is set in the `init` function in `middleware/terminal.go` [5]. It checks if `os.Stdout` is a character device using `os.Stdout.Stat()` and `fi.Mode()&m == m` to determine if the output is a terminal [5].",
+          "cites": [
+            5
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `cW` function in `middleware/terminal.go` [1] handles the actual writing. It only writes the ANSI color code (`w.Write(color)`) if both `IsTTY` and `useColor` are true [1]. It then writes the formatted string and appends the reset code (`w.Write(reset)`) under the same conditions [1].",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The ANSI escape sequences for various colors (e.g., `bBlue`, `nGreen`) are defined as byte slices in `middleware/terminal.go` [2].",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `defaultLogEntry.Write` method in `middleware/logger.go` [8] calls `cW` with `l.useColor` to colorize HTTP status codes and elapsed times based on their values [8].",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `useColor` field is part of the `defaultLogEntry` struct [6].",
+          "cites": [
+            6
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The `init` function in `middleware/logger.go` [3] sets `NoColor` to `true` (disabling color) if the OS is Windows, which influences the `useColor` flag passed to the logger [3].",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "repo": "click",
+      "question": "How can I determine if a command argument value came from the default or user input?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "To determine if a command argument value came from the default or user input, use the `Context.get_parameter_source` method, which returns a member of the `click.core.ParameterSource` enum [2].\n\nYou can then compare the returned source against the `ParameterSource` enum members to check the origin [4]:\n\n*   **User Input:** If the value came from the command line, prompt, or environment variable, the source will be less than `ParameterSource.DEFAULT_MAP` [7].\n*   **Default:** If the value came from the parameter's default value or the `Context.default_map`, the source will be greater than or equal to `ParameterSource.DEFAULT_MAP` [1].\n\nThe precedence order for these sources is:\n1.  `PROMPT`\n2.  `COMMANDLINE`\n3.  `ENVIRONMENT`\n4.  `DEFAULT_MAP`\n5.  `DEFAULT`\n[4]\n\nExample usage:\n```python\n@click.command()\n@click.argument('port', default=8080)\n@click.pass_context\ndef cli(ctx, port):\n    source = ctx.get_parameter_source(\"port\")\n    if source >= click.ParameterSource.DEFAULT_MAP:\n        print(\"Value came from a default\")\n    else:\n        print(\"Value came from user input\")\n```\n[2]",
+      "claims": [
+        {
+          "claim": "Use the Context.get_parameter_source method, which returns a member of the click.core.ParameterSource enum",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Compare the returned source against the ParameterSource enum members to check the origin",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If the value came from the command line, prompt, or environment variable, the source will be less than ParameterSource.DEFAULT_MAP",
+          "cites": [
+            7
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If the value came from the parameter's default value or the Context.default_map, the source will be greater than or equal to ParameterSource.DEFAULT_MAP",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The precedence order for these sources is: PROMPT, COMMANDLINE, ENVIRONMENT, DEFAULT_MAP, DEFAULT",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        4,
+        7
+      ]
+    },
+    {
+      "repo": "express",
+      "question": "How does Express ensure a response code is a valid integer within range?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "Express ensures a valid response code by performing explicit validation checks inside the `res.status` function in `lib/response.js`.\n\n- **Integer Check**: It uses `Number.isInteger(code)` to verify the input is an integer. If not, it throws a `TypeError` with the message \"Invalid status code: ... Status code must be an integer.\" [2]\n- **Range Check**: It verifies that the code is greater than 99 and less than 1000 (i.e., 100\u2013999). If the code is outside this range, it throws a `RangeError` with the message \"Invalid status code: ... Status code must be greater than 99 and less than 1000.\" [2]\n- **Assignment**: Only if both checks pass does it assign the value to `this.statusCode` and return `this` for chaining. [2]\n\nThis behavior is documented in the JSDoc for `res.status` [1] and confirmed by tests in `test/res.status.js`, which expect 500 errors for invalid inputs like `99`, `1000`, or `200.1` [4].",
+      "claims": [
+        {
+          "claim": "Express ensures a valid response code by performing explicit validation checks inside the res.status function in lib/response.js.",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It uses Number.isInteger(code) to verify the input is an integer. If not, it throws a TypeError with the message \"Invalid status code: ... Status code must be an integer.\"",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It verifies that the code is greater than 99 and less than 1000 (i.e., 100\u2013999). If the code is outside this range, it throws a RangeError with the message \"Invalid status code: ... Status code must be greater than 99 and less than 1000.\"",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Only if both checks pass does it assign the value to this.statusCode and return this for chaining.",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "This behavior is documented in the JSDoc for res.status [1] and confirmed by tests in test/res.status.js, which expect 500 errors for invalid inputs like 99, 1000, or 200.1 [4].",
+          "cites": [
+            1,
+            4
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the router handle HEAD requests when no specific handler is defined for that method?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The router handles undefined HEAD requests by falling back to the corresponding GET handler. This is implemented in the `GetHead` middleware, which intercepts HEAD requests and checks if a specific HEAD route exists. If not, it temporarily modifies the request context to treat the request as a GET request before passing it to the next handler in the chain.\n\n*   **Middleware Logic**: The `GetHead` function in `middleware/get_head.go` [1] checks if the request method is \"HEAD\".\n*   **Route Lookup**: It uses a temporary routing context (`tctx`) to attempt to match a \"HEAD\" route for the current path via `rctx.Routes.Match` [1].\n*   **Fallback Mechanism**: If no HEAD route is found, it sets `rctx.RouteMethod` to \"GET\" and `rctx.RoutePath` to the current path, then calls `next.ServeHTTP` [1]. This effectively routes the HEAD request to the GET handler.\n*   **Specific HEAD Routes**: Developers can explicitly define HEAD handlers using the `Head` method in `mux.go` [2], which registers a handler for the `mHEAD` method type [5]. If such a route exists, the `GetHead` middleware will not override it, and the specific HEAD handler will be executed [1].",
+      "claims": [
+        {
+          "claim": "The router handles undefined HEAD requests by falling back to the corresponding GET handler.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "This is implemented in the GetHead middleware, which intercepts HEAD requests and checks if a specific HEAD route exists.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If not, it temporarily modifies the request context to treat the request as a GET request before passing it to the next handler in the chain.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Developers can explicitly define HEAD handlers using the Head method in mux.go, which registers a handler for the mHEAD method type.",
+          "cites": [
+            2,
+            5
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If such a route exists, the GetHead middleware will not override it, and the specific HEAD handler will be executed.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "repo": "click",
+      "question": "How do I get the standard output from a test runner as a decoded string?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "Use the `Result.stdout` property, which decodes the captured `stdout_bytes` into a string.\n\n- `src/click/testing.py` -> `Result.stdout` returns `self.stdout_bytes.decode(self.runner.charset, \"replace\")` and normalizes line endings to `\\n` [3].\n- The underlying bytes are stored in `Result.stdout_bytes`, populated by `CliRunner.invoke` [6][8].\n- Example usage: `result = runner.invoke(cmd, input=\"...\")` then `result.stdout` [7][1].",
+      "claims": [
+        {
+          "claim": "Use the `Result.stdout` property, which decodes the captured `stdout_bytes` into a string.",
+          "cites": [],
+          "support": "none"
+        },
+        {
+          "claim": "`src/click/testing.py` -> `Result.stdout` returns `self.stdout_bytes.decode(self.runner.charset, \"replace\")` and normalizes line endings to `\\n`.",
+          "cites": [
+            3
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The underlying bytes are stored in `Result.stdout_bytes`, populated by `CliRunner.invoke`.",
+          "cites": [
+            6,
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "Example usage: `result = runner.invoke(cmd, input=\"...\")` then `result.stdout`.",
+          "cites": [
+            7,
+            1
+          ],
+          "support": "no"
+        }
+      ],
+      "cited": [
+        1,
+        3,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the middleware verify if a specific compression type is listed in the request headers?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The middleware verifies if a specific compression type is listed in the request headers by checking the `Accept-Encoding` header against the registered encoders.\n\n- The `Compressor` struct maintains a map of `encoders` (keyed by encoding name like `\"gzip\"` or `\"deflate\"`) which is populated during initialization in `NewCompressor` [3].\n- Although the specific function that parses the `Accept-Encoding` header is not fully shown in the provided excerpts, the `compressResponseWriter` struct holds an `encoding` field that stores the selected compression format [5].\n- During the `WriteHeader` call, the middleware checks if `cw.encoding` is not empty. If it is set, it confirms the response is compressible, sets the `Content-Encoding` header to that specific type, and adds `Vary: Accept-Encoding` [4].\n- The selection of the encoding (verifying it against the request) happens prior to `WriteHeader`, typically within the `Handler` method of the `Compressor` (not fully shown, but implied by the flow where `cw.encoding` is set before `WriteHeader` is called) [4][5].",
+      "claims": [
+        {
+          "claim": "The middleware verifies if a specific compression type is listed in the request headers by checking the Accept-Encoding header against the registered encoders.",
+          "cites": [
+            3
+          ],
+          "support": "no"
+        },
+        {
+          "claim": "The Compressor struct maintains a map of encoders (keyed by encoding name like \"gzip\" or \"deflate\") which is populated during initialization in NewCompressor.",
+          "cites": [
+            3
+          ],
+          "support": "no"
+        },
+        {
+          "claim": "The compressResponseWriter struct holds an encoding field that stores the selected compression format.",
+          "cites": [
+            5
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "During the WriteHeader call, the middleware checks if cw.encoding is not empty. If it is set, it confirms the response is compressible, sets the Content-Encoding header to that specific type, and adds Vary: Accept-Encoding.",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "The selection of the encoding (verifying it against the request) happens prior to WriteHeader, typically within the Handler method of the Compressor (not fully shown, but implied by the flow where cw.encoding is set before WriteHeader is called).",
+          "cites": [
+            4,
+            5
+          ],
+          "support": "partly"
+        }
+      ],
+      "cited": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "repo": "click",
+      "question": "How does the lazy file wrapper decide whether to close the underlying file stream?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The `_LazyFile` wrapper decides whether to close the underlying file stream based on the `should_close` boolean attribute, which is set during initialization or when the file is opened.\n\n- **Initialization Logic**: In `_LazyFile.__init__` [4], if the filename is `\"-\"` (stdin/stdout), `should_close` is determined by the return value of `open_stream`. For any other filename, `should_close` is explicitly set to `True` [4].\n- **Opening Logic**: If the file is not opened immediately (lazy mode), `should_close` is updated when `_LazyFile.open` is called [8]. It takes the second return value from `open_stream` [8].\n- **Closing Behavior**:\n    - `_LazyFile.close` always closes the underlying file if it exists, regardless of `should_close` [1].\n    - `_LazyFile.close_intelligently` only calls `close` if `should_close` is `True`, preventing the closure of streams like stdin that were not opened by the wrapper [2].",
+      "claims": [
+        {
+          "claim": "The `_LazyFile` wrapper decides whether to close the underlying file stream based on the `should_close` boolean attribute, which is set during initialization or when the file is opened.",
+          "cites": [
+            4,
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "In `_LazyFile.__init__`, if the filename is `\"-\"` (stdin/stdout), `should_close` is determined by the return value of `open_stream`.",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "For any other filename, `should_close` is explicitly set to `True`.",
+          "cites": [
+            4
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If the file is not opened immediately (lazy mode), `should_close` is updated when `_LazyFile.open` is called.",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It takes the second return value from `open_stream`.",
+          "cites": [
+            8
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "`_LazyFile.close` always closes the underlying file if it exists, regardless of `should_close`.",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "`_LazyFile.close_intelligently` only calls `close` if `should_close` is `True`, preventing the closure of streams like stdin that were not opened by the wrapper.",
+          "cites": [
+            2
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1,
+        2,
+        4,
+        8
+      ]
+    },
+    {
+      "repo": "chi",
+      "question": "How does the router determine if two HTTP handlers are the same instance using reflection?",
+      "answer_model": "qwen/qwen3.8-27b",
+      "judge_model": "openai/gpt-oss-20b",
+      "answer": "The router determines if two HTTP handlers are the same instance by comparing their underlying function pointers using reflection, specifically within the `equalHandlers` function in `tree.go` [1].\n\n*   **Nil Check**: It first checks if either handler is `nil`, returning `true` only if both are `nil` [1].\n*   **Type Check**: It uses `reflect.ValueOf` to get the values and compares their types; if the types differ, they are not equal [1].\n*   **Function Pointer Comparison**: If the kind of the value is `reflect.Func` (which is common for `http.HandlerFunc`), it compares the function pointers using `av.Pointer() == bv.Pointer()` [1]. This avoids a runtime panic that would occur if trying to use the `==` operator directly on function values.\n*   **Comparable Types**: If the handler is not a function but is a comparable type, it falls back to the standard `==` operator [1].",
+      "claims": [
+        {
+          "claim": "The router determines if two HTTP handlers are the same instance by comparing their underlying function pointers using reflection, specifically within the `equalHandlers` function in `tree.go`",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It first checks if either handler is `nil`, returning `true` only if both are `nil`",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "It uses `reflect.ValueOf` to get the values and compares their types; if the types differ, they are not equal",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If the kind of the value is `reflect.Func`, it compares the function pointers using `av.Pointer() == bv.Pointer()`",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        },
+        {
+          "claim": "If the handler is not a function but is a comparable type, it falls back to the standard `==` operator",
+          "cites": [
+            1
+          ],
+          "support": "yes"
+        }
+      ],
+      "cited": [
+        1
+      ]
+    }
+  ]
+}

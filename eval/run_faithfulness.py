@@ -57,10 +57,19 @@ def excerpt_block(hits, only: set[int] | None = None, limit: int = 1300) -> str:
     return "\n\n".join(out)
 
 
-def call(msgs, json_mode=False, tries=6, model=None):
+def parse_json(text: str) -> dict:
+    """The judge's JSON, even when wrapped in prose or a code fence."""
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(m.group(0) if m else text)
+    except json.JSONDecodeError:
+        return {"claims": []}
+
+
+def call(msgs, json_mode=False, tries=6, model=None, info=None):
     for attempt in range(tries):
         try:
-            return llm.chat(msgs, max_tokens=1500, json_mode=json_mode, model=model)
+            return llm.chat(msgs, max_tokens=1500, json_mode=json_mode, model=model, info=info)
         except llm.LLMUnavailable:
             time.sleep(10 * (attempt + 1))  # free-tier limits: back off and retry
     raise RuntimeError("AI unavailable after retries")
@@ -71,7 +80,11 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=24)
     ap.add_argument("--config", default="baseline")
     ap.add_argument("--split", default="test")
-    ap.add_argument("--judge-model", default="qwen/qwen3.8-27b", help="a different model family than the answerer")
+    ap.add_argument(
+        "--judge-model",
+        default="openai/gpt-oss-20b",
+        help="should differ from the model that answers (see the answer_model column in the output)",
+    )
     ap.add_argument("--out", default=None)
     ap.add_argument("--audit", type=int, default=0, help="print this many random judged claims for a human check")
     args = ap.parse_args()
@@ -96,9 +109,10 @@ def main() -> None:
             rerank_model=cfg["rerank_model"],
             rerank_top=cfg["rerank_top"],
         )
-        answer = llm.fix_citations(call(llm.build_messages(q["question"], res.hits, idx.meta)))
+        info: dict = {}
+        answer = llm.fix_citations(call(llm.build_messages(q["question"], res.hits, idx.meta), info=info))
         cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
-        verdict = json.loads(
+        verdict = parse_json(
             call(
                 [
                     {
@@ -108,13 +122,20 @@ def main() -> None:
                         ),
                     }
                 ],
-                json_mode=True,
-                model=args.judge_model,
+                model=args.judge_model,  # plain text + lenient parsing: some models fail strict JSON mode
             )
         )
         claims = [c for c in verdict.get("claims", []) if isinstance(c, dict)]
         rows.append(
-            {"repo": q["repo"], "question": q["question"], "answer": answer, "claims": claims, "cited": sorted(cited)}
+            {
+                "repo": q["repo"],
+                "question": q["question"],
+                "answer_model": info.get("model"),
+                "judge_model": args.judge_model,
+                "answer": answer,
+                "claims": claims,
+                "cited": sorted(cited),
+            }
         )
         cited_claims = [c for c in claims if c.get("cites")]
         print(
@@ -129,6 +150,8 @@ def main() -> None:
     partly = sum(c.get("support") == "partly" for c in cited_claims)
     summary = {
         "config": args.config,
+        "answer_models": sorted({str(r["answer_model"]) for r in rows}),
+        "judge_model": args.judge_model,
         "answers": len(rows),
         "claims": len(claims),
         "cited_claims": len(cited_claims),
