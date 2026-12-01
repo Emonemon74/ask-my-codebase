@@ -1,5 +1,7 @@
 """Turn search hits into a plain-English answer that cites files and lines."""
 
+import re
+
 from openai import OpenAI
 
 from .config import settings
@@ -48,8 +50,12 @@ def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | Non
     try:
         r = client.chat.completions.create(model=settings.llm_model, messages=msgs, temperature=0.2, max_tokens=1200)
     except Exception as e:  # noqa: BLE001 - rate limits, timeouts, bad keys
+        if type(e).__name__ in ("AuthenticationError", "PermissionDeniedError"):
+            raise LLMUnavailable("The AI key was rejected; showing search results only.") from e
         raise LLMUnavailable(f"The AI is busy right now ({type(e).__name__}); showing search results only.") from e
-    return r.choices[0].message.content or ""
+    text = r.choices[0].message.content or ""
+    # Some models cite as 【3】 instead of [3]; normalise so the website can link them.
+    return re.sub(r"【\s*(\d+)\s*(?:†[^】]*)?】", r"[\1]", text)
 
 
 def sources(hits: list[Hit], meta: dict) -> list[dict]:
