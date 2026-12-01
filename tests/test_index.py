@@ -103,12 +103,14 @@ def make_tar(entries):
 
 
 def test_download_skips_links_traversal_binary_and_vendor():
-    data = make_tar([
-        ("repo-abc/src/app.py", b"print('hi')\n", "file"),
-        ("repo-abc/src/evil.py", b"", "link"),
-        ("repo-abc/../escape.py", b"x = 1\n", "file"),
-        ("repo-abc/node_modules/x.js", b"x\n", "file"),
-        ("repo-abc/bin/tool.py", b"\x00\x01binary", "file"),
-    ])
+    data = make_tar(
+        [
+            ("repo-abc/src/app.py", b"print('hi')\n", "file"),
+            ("repo-abc/src/evil.py", b"", "link"),
+            ("repo-abc/../escape.py", b"x = 1\n", "file"),
+            ("repo-abc/node_modules/x.js", b"x\n", "file"),
+            ("repo-abc/bin/tool.py", b"\x00\x01binary", "file"),
+        ]
+    )
     files = download_files(RepoRef("o", "r"), "abc", FakeClient(data))
     assert files == {"src/app.py": "print('hi')\n"}

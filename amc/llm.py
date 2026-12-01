@@ -71,23 +71,25 @@ def fix_citations(text: str) -> str:
     return CITE_FIX.sub(r"[\1]", text)
 
 
-def build_messages(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
-                   graph_facts: str = "") -> list[dict]:
+def build_messages(
+    question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None, graph_facts: str = ""
+) -> list[dict]:
     msgs = [{"role": "system", "content": SYSTEM}]
     for m in (history or [])[-6:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             msgs.append({"role": m["role"], "content": m["content"][:4000]})
-    msgs.append({
-        "role": "user",
-        "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\n"
-        + (f"{graph_facts}\n\n" if graph_facts else "")
-        + f"Question: {question}",
-    })
+    msgs.append(
+        {
+            "role": "user",
+            "content": f"Repository: {meta['slug']}\n\nCode excerpts:\n\n{build_context(hits)}\n\n"
+            + (f"{graph_facts}\n\n" if graph_facts else "")
+            + f"Question: {question}",
+        }
+    )
     return msgs
 
 
-def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None,
-           graph_facts: str = "") -> str:
+def answer(question: str, hits: list[Hit], meta: dict, history: list[dict] | None = None, graph_facts: str = "") -> str:
     return fix_citations(chat(build_messages(question, hits, meta, history, graph_facts)))
 
 

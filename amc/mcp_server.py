@@ -12,7 +12,9 @@ from . import callgraph, overview
 from .fetch import FetchError
 from .registry import Registry, blob_url
 
-mcp = MCPServer("ask-my-codebase", instructions="Search public GitHub repos: index_repo first, then search_code and get_file.")
+mcp = MCPServer(
+    "ask-my-codebase", instructions="Search public GitHub repos: index_repo first, then search_code and get_file."
+)
 registry = Registry()
 
 
@@ -42,7 +44,9 @@ def list_repos() -> str:
     repos = registry.list()
     if not repos:
         return "No repos indexed yet."
-    return "\n".join(f"- {m['slug']} @ {m['sha'][:7]} ({m['files']} files, {m['chunks']} pieces) id={m['id']}" for m in repos)
+    return "\n".join(
+        f"- {m['slug']} @ {m['sha'][:7]} ({m['files']} files, {m['chunks']} pieces) id={m['id']}" for m in repos
+    )
 
 
 @mcp.tool()
@@ -65,8 +69,10 @@ def repo_overview(repo: str) -> str:
         lines.append("\n## How it works\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(t["flow"], 1)))
     lines.append("\n## Start here\n" + "\n".join(f"- {p['path']}: {p['why']}" for p in t["start_here"]))
     keys = o["facts"]["key_files"]
-    lines.append("\n## Most-used files (by how many other files use what they define)\n"
-                 + "\n".join(f"- {k['path']} ({int(k['used_by_score'])}): {', '.join(k['defines'][:6])}" for k in keys))
+    lines.append(
+        "\n## Most-used files (by how many other files use what they define)\n"
+        + "\n".join(f"- {k['path']} ({int(k['used_by_score'])}): {', '.join(k['defines'][:6])}" for k in keys)
+    )
     return "\n".join(lines)
 
 
@@ -82,8 +88,11 @@ def who_calls(repo: str, symbol: str, path: str | None = None) -> str:
         return f"No function or class named '{symbol}' found."
     out = [callgraph.facts_text(callgraph.describe(graph, found[0], idx.meta, blob_url))]
     if len(found) > 1:
-        out.append("Other definitions with this name: " + ", ".join(f"{n.path}:{n.start}" for n in found[1:6])
-                   + " (pass `path` to pick one)")
+        out.append(
+            "Other definitions with this name: "
+            + ", ".join(f"{n.path}:{n.start}" for n in found[1:6])
+            + " (pass `path` to pick one)"
+        )
     return "\n".join(out)
 
 

@@ -26,21 +26,38 @@ from pathlib import PurePosixPath
 from .chunker import LANGS, _body, _definition, _name, _parser
 from .index import TEST_PATH, RepoIndex
 
-CALL_TYPES = {"call", "call_expression", "method_invocation", "new_expression", "object_creation_expression",
-              "jsx_self_closing_element", "jsx_opening_element", "function_call_expression",
-              "member_call_expression", "scoped_call_expression"}
+CALL_TYPES = {
+    "call",
+    "call_expression",
+    "method_invocation",
+    "new_expression",
+    "object_creation_expression",
+    "jsx_self_closing_element",
+    "jsx_opening_element",
+    "function_call_expression",
+    "member_call_expression",
+    "scoped_call_expression",
+}
 CALLEE_FIELDS = ("function", "constructor", "name", "method", "type")
-MEMBER_TYPES = {"attribute", "member_expression", "selector_expression", "field_expression",
-                "scoped_identifier", "navigation_expression"}
+MEMBER_TYPES = {
+    "attribute",
+    "member_expression",
+    "selector_expression",
+    "field_expression",
+    "scoped_identifier",
+    "navigation_expression",
+}
 SELF_NAMES = {"self", "this", "cls", "Self", "super"}
-SKIP_NAMES = set("""print len str int float bool dict list set tuple range super isinstance issubclass type
+SKIP_NAMES = set(
+    """print len str int float bool dict list set tuple range super isinstance issubclass type
 map filter zip open sorted reversed enumerate min max sum any all abs round repr hash iter next getattr setattr
 hasattr callable format append extend insert remove pop get put post patch delete update keys values items copy
 clear join split strip replace lower upper encode decode read write close send run start stop main init setup
 then catch finally log error warn info debug push slice splice concat forEach map reduce find some every
 toString parseInt parseFloat require console assert Error Exception ValueError TypeError KeyError
 useState useEffect useRef useMemo useCallback useContext Object Array String Number Promise JSON Math Date
-fmt make new len cap panic recover printf sprintf""".split())
+fmt make new len cap panic recover printf sprintf""".split()
+)
 DISTINCT = re.compile(r"_[A-Za-z0-9]|[a-z][A-Z]|^[A-Z][a-z]+[A-Z]|^[A-Z][a-z]{3,}")
 IMPORT_LINE = re.compile(r"^\s*(from\s+\S+\s+import|import\s|use\s|#include|.*\brequire\(|export\s+.*\bfrom\b)")
 MAX_IMPACT = 200
@@ -51,6 +68,7 @@ FAMILY = {"javascript": "js", "typescript": "js", "tsx": "js", "c": "c", "cpp": 
 def _family(path: str) -> str:
     lang = LANGS.get(PurePosixPath(path).suffix.lower(), "")
     return FAMILY.get(lang, lang)
+
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 VERSION = 1  # bump when resolution rules change, so cached graphs are rebuilt
@@ -132,7 +150,7 @@ def _calls(src: str, lang: str):
 
 # Whole import statements, including multi-line ones: `from x import (\n a,\n b)` and `import {\n a } from "x"`.
 IMPORT_BLOCK = re.compile(
-    r"^[ \t]*from[ \t]+[\w.]+[ \t]+import[ \t]*\([^)]*\)"          # python, parenthesised
+    r"^[ \t]*from[ \t]+[\w.]+[ \t]+import[ \t]*\([^)]*\)"  # python, parenthesised
     r"|^[ \t]*import[ \t]*(?:type[ \t]*)?\{[^}]*\}[ \t]*from[^\n]*"  # js/ts named imports
     r"|^[^\n]*$",
     re.M,
@@ -224,8 +242,17 @@ class CallGraph:
         for path, src in files.items():
             if PurePosixPath(path).suffix.lower() in LANGS:
                 module_node[path] = len(nodes)
-                nodes.append(Node(len(nodes), path, "(module level)", "module", 1, src.count("\n") + 1,
-                                  bool(TEST_PATH.search(path))))
+                nodes.append(
+                    Node(
+                        len(nodes),
+                        path,
+                        "(module level)",
+                        "module",
+                        1,
+                        src.count("\n") + 1,
+                        bool(TEST_PATH.search(path)),
+                    )
+                )
 
         by_short: dict[str, list[int]] = defaultdict(list)
         for n in nodes:
@@ -255,8 +282,10 @@ class CallGraph:
                 fam = _family(path)
                 caller_is_test = nodes[caller].is_test
                 cands = [
-                    i for i in by_short.get(name, [])
-                    if i != caller and _family(nodes[i].path) == fam
+                    i
+                    for i in by_short.get(name, [])
+                    if i != caller
+                    and _family(nodes[i].path) == fam
                     and (caller_is_test or not nodes[i].is_test)  # real code never calls into tests
                     and (kind != "reference" or nodes[i].kind != "method")  # a bare name passed along isn't a method
                 ]
@@ -302,8 +331,9 @@ class CallGraph:
         return cls(nodes, edges)
 
     def to_json(self) -> str:
-        return json.dumps({"version": VERSION, "nodes": [asdict(n) for n in self.nodes],
-                           "edges": [asdict(e) for e in self.edges]})
+        return json.dumps(
+            {"version": VERSION, "nodes": [asdict(n) for n in self.nodes], "edges": [asdict(e) for e in self.edges]}
+        )
 
     @classmethod
     def from_json(cls, text: str) -> "CallGraph":
@@ -313,8 +343,11 @@ class CallGraph:
     # ---- queries ------------------------------------------------------------
     def find(self, name: str, path: str | None = None) -> list[Node]:
         name = name.strip().strip("`").removesuffix("()")
-        found = [self.nodes[i] for i in self.by_short.get(name.split(".")[-1], [])
-                 if self.nodes[i].name == name or self.nodes[i].name.endswith("." + name) or "." not in name]
+        found = [
+            self.nodes[i]
+            for i in self.by_short.get(name.split(".")[-1], [])
+            if self.nodes[i].name == name or self.nodes[i].name.endswith("." + name) or "." not in name
+        ]
         if path:
             found = [n for n in found if n.path == path] or found
         return sorted(found, key=lambda n: (n.is_test, n.path))
@@ -351,9 +384,17 @@ def get_graph(idx: RepoIndex) -> CallGraph:
 
 def describe(graph: CallGraph, node: Node, meta: dict, link) -> dict:
     """Everything the API / MCP / AI needs about one symbol."""
+
     def ref(n: Node, line: int | None = None, how: str | None = None) -> dict:
-        r = {"name": n.name, "kind": n.kind, "path": n.path, "start": n.start, "end": n.end,
-             "is_test": n.is_test, "url": link(meta, n.path, line or n.start, line or n.end)}
+        r = {
+            "name": n.name,
+            "kind": n.kind,
+            "path": n.path,
+            "start": n.start,
+            "end": n.end,
+            "is_test": n.is_test,
+            "url": link(meta, n.path, line or n.start, line or n.end),
+        }
         if line:
             r["line"] = line
         if how:
@@ -402,18 +443,28 @@ def facts_text(d: dict) -> str:
 
     def line(r):
         where = f"{r['path']}" + (f" line {r['line']}" if r.get("line") else "")
-        return f"  - `{r['name']}` in {where}" + (" (passed as a reference)" if r.get("how", "").startswith("reference") else "")
+        return f"  - `{r['name']}` in {where}" + (
+            " (passed as a reference)" if r.get("how", "").startswith("reference") else ""
+        )
 
-    out = [f"Call graph for `{s['name']}` ({s['kind']}, {s['path']} lines {s['start']}-{s['end']}), from static analysis:"]
-    out.append(f"Called/used by {len(d['callers'])} non-test definitions:" if d["callers"] else "No non-test callers found.")
+    out = [
+        f"Call graph for `{s['name']}` ({s['kind']}, {s['path']} lines {s['start']}-{s['end']}), from static analysis:"
+    ]
+    out.append(
+        f"Called/used by {len(d['callers'])} non-test definitions:" if d["callers"] else "No non-test callers found."
+    )
     out += [line(r) for r in d["callers"][:15]]
     if d["tested_by"]:
-        out.append(f"Used by {len(d['tested_by'])} tests, e.g. " + ", ".join(f"`{r['name']}`" for r in d["tested_by"][:5]))
+        out.append(
+            f"Used by {len(d['tested_by'])} tests, e.g. " + ", ".join(f"`{r['name']}`" for r in d["tested_by"][:5])
+        )
     if d["calls"]:
         out.append(f"It calls {len(d['calls'])} project definitions:")
         out += [line(r) for r in d["calls"][:15]]
     imp = d["impact"]
     if imp["count"]:
-        out.append(f"Changing it can affect {imp['non_test']} non-test definitions ({imp['count']} incl. tests) "
-                   f"in {imp['files']} files, up to 3 call levels away.")
+        out.append(
+            f"Changing it can affect {imp['non_test']} non-test definitions ({imp['count']} incl. tests) "
+            f"in {imp['files']} files, up to 3 call levels away."
+        )
     return "\n".join(out)

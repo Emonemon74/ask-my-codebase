@@ -24,10 +24,7 @@ FILES = {
         "    def validate_item(self, x):\n        return x\n\n\n"
         "def run_it(s, data):\n    s.get(1)\n    data.append(2)\n    print(3)\n    return s\n"
     ),
-    "app/api.py": (
-        "from app.crud import create_user\n\n\n"
-        "def signup_route(body):\n    return create_user(body)\n"
-    ),
+    "app/api.py": ("from app.crud import create_user\n\n\ndef signup_route(body):\n    return create_user(body)\n"),
     "web/src/hash.ts": "export function get_password_hash(p: string) { return p }\n",
     "web/src/App.tsx": (
         'import {\n  useAuth,\n} from "./hooks/use-auth"\n\n'

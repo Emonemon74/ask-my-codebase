@@ -57,11 +57,15 @@ def main() -> None:
         }
         misses[mode] = [g["question"] for g, r in zip(gold, ranks, strict=True) if not r or r > 5]
 
-    print(f"\nRepo: {idx.meta['slug']} @ {idx.meta['sha'][:7]}  |  {idx.meta['chunks']} pieces  |  "
-          f"{len(gold)} questions  |  model {idx.meta['embed_model']}\n")
+    print(
+        f"\nRepo: {idx.meta['slug']} @ {idx.meta['sha'][:7]}  |  {idx.meta['chunks']} pieces  |  "
+        f"{len(gold)} questions  |  model {idx.meta['embed_model']}\n"
+    )
     print(f"{'mode':<9} {'R@1':>6} {'R@5':>6} {'R@10':>6} {'MRR':>6} {'ms/q':>7}")
     for mode, r in table.items():
-        print(f"{mode:<9} {r['recall@1']:>6.0%} {r['recall@5']:>6.0%} {r['recall@10']:>6.0%} {r['mrr@10']:>6.2f} {r['ms_per_query']:>7}")
+        print(
+            f"{mode:<9} {r['recall@1']:>6.0%} {r['recall@5']:>6.0%} {r['recall@10']:>6.0%} {r['mrr@10']:>6.2f} {r['ms_per_query']:>7}"
+        )
     print("\nHybrid misses (not in top 5):")
     for q in misses["hybrid"] or ["(none)"]:
         print("  -", q)

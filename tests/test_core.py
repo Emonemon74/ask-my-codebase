@@ -7,21 +7,30 @@ from amc.index import BM25, CODE_TOKEN, TEST_PATH, tokenize
 
 
 # ---- GitHub URL parsing (only github.com is allowed) ---------------------
-@pytest.mark.parametrize("url,slug,ref", [
-    ("https://github.com/fastapi/fastapi", "fastapi/fastapi", None),
-    ("github.com/fastapi/fastapi.git", "fastapi/fastapi", None),
-    ("https://github.com/a-b/c.d/tree/dev", "a-b/c.d", "dev"),
-    ("https://www.github.com/owner/repo/", "owner/repo", None),
-])
+@pytest.mark.parametrize(
+    "url,slug,ref",
+    [
+        ("https://github.com/fastapi/fastapi", "fastapi/fastapi", None),
+        ("github.com/fastapi/fastapi.git", "fastapi/fastapi", None),
+        ("https://github.com/a-b/c.d/tree/dev", "a-b/c.d", "dev"),
+        ("https://www.github.com/owner/repo/", "owner/repo", None),
+    ],
+)
 def test_parse_github_url(url, slug, ref):
     r = parse_github_url(url)
     assert r.slug == slug and r.ref == ref
 
 
-@pytest.mark.parametrize("url", [
-    "https://gitlab.com/a/b", "http://169.254.169.254/latest", "https://github.com.evil.com/a/b",
-    "https://github.com/onlyowner", "file:///etc/passwd",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://gitlab.com/a/b",
+        "http://169.254.169.254/latest",
+        "https://github.com.evil.com/a/b",
+        "https://github.com/onlyowner",
+        "file:///etc/passwd",
+    ],
+)
 def test_parse_rejects_non_github(url):
     with pytest.raises(FetchError):
         parse_github_url(url)
@@ -72,7 +81,7 @@ def test_python_chunks_by_function_even_with_new_syntax():
     assert h.text.startswith("@decorator") and h.start == 13  # decorator line included
 
 
-TS = '''import x from "y";
+TS = """import x from "y";
 
 // Checks the session.
 export function isLoggedIn(): boolean {
@@ -84,7 +93,7 @@ export const useAuth = () => {
 };
 
 interface Props { a: string }
-'''
+"""
 
 
 def test_typescript_chunks():

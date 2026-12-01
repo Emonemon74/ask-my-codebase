@@ -23,14 +23,56 @@ MANIFEST_CHARS = 1200
 TOP_FILES = 25
 
 ENTRY_NAMES = {
-    "main.py", "__main__.py", "app.py", "server.py", "cli.py", "manage.py", "wsgi.py", "asgi.py",
-    "index.ts", "index.tsx", "index.js", "main.ts", "main.tsx", "main.js", "app.ts", "app.tsx", "server.ts",
-    "server.js", "main.go", "main.rs", "lib.rs", "Main.java", "Application.java", "Program.cs",
+    "main.py",
+    "__main__.py",
+    "app.py",
+    "server.py",
+    "cli.py",
+    "manage.py",
+    "wsgi.py",
+    "asgi.py",
+    "index.ts",
+    "index.tsx",
+    "index.js",
+    "main.ts",
+    "main.tsx",
+    "main.js",
+    "app.ts",
+    "app.tsx",
+    "server.ts",
+    "server.js",
+    "main.go",
+    "main.rs",
+    "lib.rs",
+    "Main.java",
+    "Application.java",
+    "Program.cs",
 }
-MANIFESTS = ["pyproject.toml", "requirements.txt", "package.json", "go.mod", "Cargo.toml", "pom.xml",
-             "build.gradle", "Gemfile", "composer.json", "setup.py", "setup.cfg"]
-DEPLOY_FILES = {"Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "Procfile",
-                "vercel.json", "netlify.toml", "fly.toml", "render.yaml", "railway.json"}
+MANIFESTS = [
+    "pyproject.toml",
+    "requirements.txt",
+    "package.json",
+    "go.mod",
+    "Cargo.toml",
+    "pom.xml",
+    "build.gradle",
+    "Gemfile",
+    "composer.json",
+    "setup.py",
+    "setup.cfg",
+]
+DEPLOY_FILES = {
+    "Dockerfile",
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yaml",
+    "Procfile",
+    "vercel.json",
+    "netlify.toml",
+    "fly.toml",
+    "render.yaml",
+    "railway.json",
+}
 GENERATED = re.compile(r"(\.gen\.|generated|_pb2\.py$|\.d\.ts$|migrations?/|alembic/versions/)", re.I)
 # Generic UI building blocks (shadcn/ui and similar) are used everywhere but say little about the app.
 UI_KIT = re.compile(r"(^|/)(components/ui|ui/primitives|vendor)/", re.I)
@@ -108,7 +150,9 @@ def gather_facts(idx: RepoIndex) -> dict:
     files = _files(idx)
     paths = sorted(files)
     readme = next((p for p in paths if p.lower() in ("readme.md", "readme.rst", "readme.txt", "readme")), None)
-    manifests = {p: files[p][:MANIFEST_CHARS] for p in paths if PurePosixPath(p).name in MANIFESTS and p.count("/") <= 2}
+    manifests = {
+        p: files[p][:MANIFEST_CHARS] for p in paths if PurePosixPath(p).name in MANIFESTS and p.count("/") <= 2
+    }
     ranked = rank_files(idx, files)
     return {
         "slug": idx.meta["slug"],
@@ -200,10 +244,18 @@ def validate(tour: dict, paths: set[str]) -> tuple[dict, int]:
 def fallback_tour(f: dict) -> dict:
     """Used when the AI is unavailable: the facts alone are still a decent map."""
     return {
-        "summary": "", "stack": [], "flow": [], "questions": [],
+        "summary": "",
+        "stack": [],
+        "flow": [],
+        "questions": [],
         "parts": [],
-        "start_here": [{"path": k["path"], "why": f"Used by many other files; defines {', '.join(k['defines'][:4]) or 'core code'}."}
-                       for k in f["key_files"][:5]],
+        "start_here": [
+            {
+                "path": k["path"],
+                "why": f"Used by many other files; defines {', '.join(k['defines'][:4]) or 'core code'}.",
+            }
+            for k in f["key_files"][:5]
+        ],
     }
 
 
@@ -221,7 +273,8 @@ def get_overview(idx: RepoIndex, refresh: bool = False) -> dict:
         try:
             raw = llm.chat(
                 [{"role": "system", "content": SYSTEM}, {"role": "user", "content": _facts_text(facts)}],
-                max_tokens=1800, json_mode=True,
+                max_tokens=1800,
+                json_mode=True,
             )
             tour, dropped = validate(_parse_json(raw), paths)
         except llm.LLMUnavailable as e:

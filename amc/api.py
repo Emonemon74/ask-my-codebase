@@ -176,8 +176,15 @@ def ask_stream(body: AskReq, request: Request):
     idx, hits, details, msgs = _prepare(body)
 
     def events():
-        yield _sse("meta", {"repo": idx.meta, "sources": llm.sources(hits, idx.meta), "graph": details,
-                            "search_ms": round((time.perf_counter() - t0) * 1000)})
+        yield _sse(
+            "meta",
+            {
+                "repo": idx.meta,
+                "sources": llm.sources(hits, idx.meta),
+                "graph": details,
+                "search_ms": round((time.perf_counter() - t0) * 1000),
+            },
+        )
         parts, first = [], None
         try:
             for piece in llm.stream_chat(msgs):
@@ -191,11 +198,15 @@ def ask_stream(body: AskReq, request: Request):
         except llm.LLMInterrupted as e:
             yield _sse("error", {"notice": str(e), "partial": True})
         end = time.perf_counter()
-        yield _sse("done", {
-            "answer": llm.fix_citations("".join(parts)),
-            "first_token_ms": round((first - t0) * 1000) if first else None,
-            "total_ms": round((end - t0) * 1000),
-        })
+        yield _sse(
+            "done",
+            {
+                "answer": llm.fix_citations("".join(parts)),
+                "first_token_ms": round((first - t0) * 1000) if first else None,
+                "total_ms": round((end - t0) * 1000),
+            },
+        )
 
-    return StreamingResponse(events(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )

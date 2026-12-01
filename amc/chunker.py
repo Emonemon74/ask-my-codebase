@@ -33,27 +33,75 @@ class Chunk:
 
 # file extension -> tree-sitter language
 LANGS = {
-    ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
-    ".ts": "typescript", ".tsx": "tsx", ".go": "go", ".rs": "rust", ".java": "java", ".kt": "kotlin",
-    ".rb": "ruby", ".php": "php", ".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".hpp": "cpp",
-    ".swift": "swift", ".scala": "scala",
+    ".py": "python",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".ts": "typescript",
+    ".tsx": "tsx",
+    ".go": "go",
+    ".rs": "rust",
+    ".java": "java",
+    ".kt": "kotlin",
+    ".rb": "ruby",
+    ".php": "php",
+    ".c": "c",
+    ".h": "c",
+    ".cc": "cpp",
+    ".cpp": "cpp",
+    ".hpp": "cpp",
+    ".swift": "swift",
+    ".scala": "scala",
 }
 
 # Node types that are a named definition worth its own chunk.
 FUNCS = {
-    "function_definition", "function_declaration", "generator_function_declaration", "method_definition",
-    "method_declaration", "constructor_declaration", "function_item", "method", "singleton_method",
+    "function_definition",
+    "function_declaration",
+    "generator_function_declaration",
+    "method_definition",
+    "method_declaration",
+    "constructor_declaration",
+    "function_item",
+    "method",
+    "singleton_method",
 }
 TYPES = {
-    "class_definition", "class_declaration", "class_specifier", "struct_specifier", "interface_declaration",
-    "enum_declaration", "type_alias_declaration", "type_declaration", "impl_item", "struct_item", "enum_item",
-    "trait_item", "mod_item", "class", "module", "object_declaration", "protocol_declaration",
-    "namespace_definition", "abstract_class_declaration", "record_declaration",
+    "class_definition",
+    "class_declaration",
+    "class_specifier",
+    "struct_specifier",
+    "interface_declaration",
+    "enum_declaration",
+    "type_alias_declaration",
+    "type_declaration",
+    "impl_item",
+    "struct_item",
+    "enum_item",
+    "trait_item",
+    "mod_item",
+    "class",
+    "module",
+    "object_declaration",
+    "protocol_declaration",
+    "namespace_definition",
+    "abstract_class_declaration",
+    "record_declaration",
 }
 WRAPPERS = {"decorated_definition", "export_statement"}  # decorators / `export` around a definition
 COMMENTS = {"comment", "line_comment", "block_comment"}
-BODY_TYPES = {"block", "class_body", "declaration_list", "body_statement", "field_declaration_list",
-              "interface_body", "enum_body", "statement_block", "object_type"}
+BODY_TYPES = {
+    "block",
+    "class_body",
+    "declaration_list",
+    "body_statement",
+    "field_declaration_list",
+    "interface_body",
+    "enum_body",
+    "statement_block",
+    "object_type",
+}
 
 
 @cache
@@ -105,7 +153,11 @@ def _definition(node):
     if t in ("lexical_declaration", "variable_declaration"):  # const handler = () => {...}
         for d in node.named_children:
             v = d.child_by_field_name("value")
-            if d.type == "variable_declarator" and v is not None and v.type in ("arrow_function", "function_expression", "function"):
+            if (
+                d.type == "variable_declarator"
+                and v is not None
+                and v.type in ("arrow_function", "function_expression", "function")
+            ):
                 return node, False
     return None
 

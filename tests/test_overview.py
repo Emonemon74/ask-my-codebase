@@ -54,10 +54,17 @@ def test_facts(idx):
 def test_validate_drops_made_up_paths(idx):
     paths = set(overview._files(idx))
     tour = {
-        "summary": "A shop.", "stack": ["Python"], "flow": ["a"], "questions": ["q"],
+        "summary": "A shop.",
+        "stack": ["Python"],
+        "flow": ["a"],
+        "questions": ["q"],
         "parts": [{"path": "shop/", "purpose": "code"}, {"path": "src/fake/", "purpose": "nope"}],
-        "start_here": [{"path": "shop/db.py", "why": "db"}, {"path": "./shop/auth.py", "why": "auth"},
-                       {"path": "shop/payments.py", "why": "invented"}, "not a dict"],
+        "start_here": [
+            {"path": "shop/db.py", "why": "db"},
+            {"path": "./shop/auth.py", "why": "auth"},
+            {"path": "shop/payments.py", "why": "invented"},
+            "not a dict",
+        ],
     }
     clean, dropped = overview.validate(tour, paths)
     assert [p["path"] for p in clean["start_here"]] == ["shop/db.py", "shop/auth.py"]
@@ -70,9 +77,16 @@ def test_get_overview_caches_and_links(idx, monkeypatch):
 
     def fake_chat(msgs, max_tokens=0, json_mode=False):
         calls.append(msgs)
-        return json.dumps({"summary": "A tiny shop API.", "stack": ["FastAPI"], "parts": [{"path": "shop/", "purpose": "app"}],
-                           "flow": ["request comes in"], "start_here": [{"path": "shop/main.py", "why": "entry"}],
-                           "questions": ["How are tokens checked?"]})
+        return json.dumps(
+            {
+                "summary": "A tiny shop API.",
+                "stack": ["FastAPI"],
+                "parts": [{"path": "shop/", "purpose": "app"}],
+                "flow": ["request comes in"],
+                "start_here": [{"path": "shop/main.py", "why": "entry"}],
+                "questions": ["How are tokens checked?"],
+            }
+        )
 
     monkeypatch.setattr(llm, "chat", fake_chat)
     o = overview.get_overview(idx)

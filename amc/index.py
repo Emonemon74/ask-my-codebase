@@ -49,11 +49,13 @@ TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|e2e)(/|$)|(^|/)test_[^/]*$|
 TEST_PENALTY = 0.6  # tests mention everything; rank real code first unless the user asks about tests
 
 # Filler words in questions ("where is the ... ?") that make keyword search match everything.
-STOPWORDS = set("""a an the is are was were be been being do does did how what where when which who whom why
+STOPWORDS = set(
+    """a an the is are was were be been being do does did how what where when which who whom why
 can could should would will shall may might must i you we they he she it this that these those there here of
 in on at to for from by with about into over under and or not no if then than so as any some all each my your
 our their its me us them up out get gets got make made use used using happen happens handled done find show
-work works""".split())
+work works""".split()
+)
 CODE_TOKEN = re.compile(r"[a-z0-9]+_[a-z0-9_]+|[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*|\w+\.\w+\(|\w+\(\)|[A-Z]{2,}_[A-Z_]+")
 KEYWORD_WEIGHT = 0.2  # plain-English questions: meaning-based search is stronger (measured, see eval/README)
 
@@ -139,8 +141,14 @@ class RepoIndex:
         return cls(folder, chunks, index, meta)
 
     # ---- search -------------------------------------------------------
-    def search(self, query: str, k: int = 8, mode: str = "hybrid", path_prefix: str | None = None,
-               keyword_weight: float | None = None) -> list[Hit]:
+    def search(
+        self,
+        query: str,
+        k: int = 8,
+        mode: str = "hybrid",
+        path_prefix: str | None = None,
+        keyword_weight: float | None = None,
+    ) -> list[Hit]:
         n = len(self.chunks)
         if n == 0 or not query.strip():
             return []

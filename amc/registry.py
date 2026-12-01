@@ -109,7 +109,7 @@ class Registry:
     def _evict(self, keep: str) -> None:
         """Delete the least recently indexed repos beyond max_repos (never the one just built)."""
         metas = sorted(self.root.glob("[!.]*/meta.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for meta in metas[settings.max_repos:]:
+        for meta in metas[settings.max_repos :]:
             rid = meta.parent.name
             if rid == keep:
                 continue
@@ -150,7 +150,11 @@ class Registry:
                 job.done = done
 
             meta = {
-                "id": job.id, "slug": repo.slug, "sha": sha, "ref": ref, "files": len(files),
+                "id": job.id,
+                "slug": repo.slug,
+                "sha": sha,
+                "ref": ref,
+                "files": len(files),
                 "indexed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             RepoIndex.build(tmp, chunks, meta, progress)
