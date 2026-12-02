@@ -362,7 +362,7 @@ Without `REDIS_URL`: `MemoryJobStore` + `MemoryLimiter` + threads in the API pro
 
 ## 15. Testing
 
-`pytest` (offline: fake embedder, mocked LLM/GitHub), 136 tests:
+`pytest` (offline: fake embedder, mocked LLM/GitHub), 167 tests (history tests also on Postgres):
 
 | File | Covers |
 |---|---|
@@ -375,6 +375,8 @@ Without `REDIS_URL`: `MemoryJobStore` + `MemoryLimiter` + threads in the API pro
 | `test_stream.py` | SSE order, AI down before the first word, cut-off partial, model fallback |
 | `test_api.py` | routes, 404/409/422/429 |
 | `test_hardening.py` | X-Forwarded-For handling, queue, eviction, cache versions, LRU |
+| `test_auth_history.py` | GitHub login (faked), forged state, open redirects, forged cookies, saved conversations and reviews, cross-user isolation, share/revoke, no empty conversations; runs on Postgres with `AMC_TEST_DATABASE_URL` (must name a `*_test` database) |
+| `test_workers.py` | Redis job store, crashed-worker recovery, shared rate limits, queue → RQ worker → index (fakeredis) |
 
 Quality gates: `ruff check`, `ruff format --check`, `pyright`, `pytest`, run by pre-commit locally and by GitHub Actions on every push and pull request (`.github/workflows/ci.yml`).
 

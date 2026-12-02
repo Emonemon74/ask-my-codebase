@@ -27,14 +27,19 @@ def session_scope() -> Iterator[Session]:
 
 
 # ---------------------------------------------------------------- used by api.py while answering
-def start_conversation(
-    s: Session, user_id: int, conversation_id: str | None, repo_id: str, slug: str, question: str
-) -> str:
-    """Return the conversation to append to: the given one if it's the user's, else a new one."""
-    if conversation_id:
-        conv = s.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id))
-        if conv is not None and conv.repo_id == repo_id:
-            return conv.id
+def own_conversation_id(s: Session, user_id: int, conversation_id: str | None, repo_id: str) -> str | None:
+    """The given conversation's id if it belongs to this user and repo, else None (a new one will be started)."""
+    if not conversation_id:
+        return None
+    conv = s.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id))
+    return conv.id if conv is not None and conv.repo_id == repo_id else None
+
+
+def create_conversation(s: Session, user_id: int, repo_id: str, slug: str, question: str) -> str:
+    conv = Conversation(user_id=user_id, repo_id=repo_id, repo_slug=slug, title=question.strip()[:120] or "Untitled")
+    s.add(conv)
+    s.commit()
+    return conv.id
     conv = Conversation(user_id=user_id, repo_id=repo_id, repo_slug=slug, title=question.strip()[:120] or "Untitled")
     s.add(conv)
     s.commit()

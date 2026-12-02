@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 
 import amc.api as api
 import amc.index as index_mod
@@ -41,6 +41,12 @@ def client(tmp_path, monkeypatch):
     # AMC_TEST_DATABASE_URL (CI and `docker compose up -d db` locally) to prove both work.
     url = os.environ.get("AMC_TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'app.db'}"
     if url.startswith("postgresql"):
+        # The schema is wiped before every test, so never point this at a real database.
+        name = make_url(url).database or ""
+        if not name.endswith("_test"):
+            pytest.fail(
+                f"AMC_TEST_DATABASE_URL must name a throwaway database ending in _test, not {name!r}", pytrace=False
+            )
         reset = create_engine(url)
         with reset.begin() as conn:
             conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
@@ -182,10 +188,11 @@ def test_logged_out_questions_are_not_saved(client):
 def test_signed_in_questions_are_saved_and_continue_a_conversation(client, monkeypatch):
     sign_in(client, monkeypatch)
     first = ask(client)
-    cid = first["meta"]["conversation_id"]
-    assert cid and first["done"]["conversation_id"] == cid
+    assert first["meta"]["conversation_id"] is None  # nothing exists until an answer is saved
+    cid = first["done"]["conversation_id"]
+    assert cid
     second = ask(client, "And how is it verified?", conversation_id=cid)
-    assert second["meta"]["conversation_id"] == cid
+    assert second["meta"]["conversation_id"] == cid and second["done"]["conversation_id"] == cid
     listed = client.get("/api/conversations").json()
     assert [c["title"] for c in listed] == ["How are passwords hashed?"]
     full = client.get(f"/api/conversations/{cid}").json()
@@ -196,20 +203,20 @@ def test_signed_in_questions_are_saved_and_continue_a_conversation(client, monke
 
 def test_users_cannot_see_each_others_history(client, monkeypatch):
     sign_in(client, monkeypatch, gid=1, login="alice")
-    cid = ask(client)["meta"]["conversation_id"]
+    cid = ask(client)["done"]["conversation_id"]
     sign_in(client, monkeypatch, gid=2, login="bob")
     assert client.get("/api/conversations").json() == []
     assert client.get(f"/api/conversations/{cid}").status_code == 404
     assert client.delete(f"/api/conversations/{cid}").status_code == 404
     assert client.post(f"/api/conversations/{cid}/share").status_code == 404
     # bob passing alice's conversation id starts his own conversation instead of writing into hers
-    other = ask(client, conversation_id=cid)["meta"]["conversation_id"]
+    other = ask(client, conversation_id=cid)["done"]["conversation_id"]
     assert other != cid
 
 
 def test_share_link_is_read_only_and_revocable(client, monkeypatch):
     sign_in(client, monkeypatch)
-    cid = ask(client)["meta"]["conversation_id"]
+    cid = ask(client)["done"]["conversation_id"]
     token = client.post(f"/api/conversations/{cid}/share").json()["token"]
     assert len(token) >= 20
     client.cookies.clear()  # a visitor who isn't signed in
@@ -222,7 +229,7 @@ def test_share_link_is_read_only_and_revocable(client, monkeypatch):
 
 def test_delete_conversation_removes_its_messages(client, monkeypatch):
     sign_in(client, monkeypatch)
-    cid = ask(client)["meta"]["conversation_id"]
+    cid = ask(client)["done"]["conversation_id"]
     assert client.delete(f"/api/conversations/{cid}").json() == {"ok": True}
     assert client.get(f"/api/conversations/{cid}").status_code == 404
     with db._sessions()() as s:
@@ -241,3 +248,24 @@ def test_reviews_are_saved_for_signed_in_users_and_shareable(client, monkeypatch
     client.cookies.clear()
     assert client.get(f"/api/shared/r/{token}").json()["result"]["summary"]["changed_symbols"] == 1
     assert client.get("/api/reviews").status_code == 401
+
+
+def test_failed_answers_leave_no_empty_conversation(client, monkeypatch):
+    def down(msgs, **kw):
+        raise llm.LLMUnavailable("The AI is busy right now (RateLimitError); showing search results only.")
+        yield  # pragma: no cover
+
+    sign_in(client, monkeypatch)
+    monkeypatch.setattr(llm, "stream_chat", down)
+    ev = ask(client)
+    assert "error" in ev and "done" not in ev
+    assert client.get("/api/conversations").json() == []
+
+
+def test_github_profile_without_an_id_fails_cleanly(client, monkeypatch):
+    monkeypatch.setattr(auth, "exchange_code", lambda code: "t")
+    monkeypatch.setattr(auth, "fetch_profile", lambda token: {"login": "no-id"})
+    r = client.get("/api/auth/github/login", follow_redirects=False)
+    state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+    r = client.get("/api/auth/github/callback", params={"code": "abc", "state": state}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/?login=failed&reason=github")

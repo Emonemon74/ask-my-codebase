@@ -72,7 +72,13 @@ export function Chat({
             }
           },
           onToken: (t) => update(i, (m) => ({ answer: m.answer + t })),
-          onDone: (d) => update(i, { answer: d.answer, phase: "done", firstMs: d.first_token_ms, totalMs: d.total_ms, model: d.model }),
+          onDone: (d) => {
+            update(i, { answer: d.answer, phase: "done", firstMs: d.first_token_ms, totalMs: d.total_ms, model: d.model });
+            if (d.conversation_id && d.conversation_id !== convRef.current) {
+              convRef.current = d.conversation_id; // a new conversation is created when the first answer is saved
+              onConversation?.(d.conversation_id);
+            }
+          },
           onError: (e) => update(i, (m) => ({ notice: e.notice, answer: e.partial ? m.answer : "", phase: e.partial ? m.phase : "done" })),
         },
         ctrl.signal,

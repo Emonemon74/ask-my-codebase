@@ -154,14 +154,15 @@ def github_callback(request: Request, code: str = "", state: str = "", error: st
         return fail("state")  # not the login this browser started (login CSRF)
     try:
         profile = fetch_profile(exchange_code(code))
-    except (httpx.HTTPError, ValueError):
+        github_id, login = int(profile["id"]), str(profile["login"])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return fail("github")
 
-    user = db.scalar(select(User).where(User.github_id == int(profile["id"])))
+    user = db.scalar(select(User).where(User.github_id == github_id))
     if user is None:
-        user = User(github_id=int(profile["id"]), login=profile["login"])
+        user = User(github_id=github_id, login=login)
         db.add(user)
-    user.login = profile["login"]
+    user.login = login
     user.name = profile.get("name")
     user.avatar_url = profile.get("avatar_url")
     user.last_login_at = now()

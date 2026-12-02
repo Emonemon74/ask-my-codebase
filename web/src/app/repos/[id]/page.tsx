@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Chat, type ChatHandle } from "@/components/Chat";
 import { ShareButton } from "@/components/ShareButton";
@@ -24,6 +24,7 @@ type Loaded = { key: string; conversation: Conversation | null; error?: string }
 function RepoInner() {
   const { id } = useParams<{ id: string }>();
   const c = useSearchParams().get("c");
+  const router = useRouter();
   const me = useMe();
   const [meta, setMeta] = useState<RepoMeta | null>(null);
   const [err, setErr] = useState("");
@@ -51,6 +52,10 @@ function RepoInner() {
     api<Conversation>(`/conversations/${c}`).then(
       (conv) => {
         if (!alive) return;
+        if (conv.repo_id !== id) {
+          router.replace(`/repos/${conv.repo_id}?c=${conv.id}`); // opened on another repo's page
+          return;
+        }
         setLoaded({ key: conv.id, conversation: conv });
         setActive(conv.id);
       },
@@ -59,7 +64,7 @@ function RepoInner() {
     return () => {
       alive = false;
     };
-  }, [c, me?.user, active, loaded]);
+  }, [c, me?.user, active, loaded, id, router]);
 
   function started(cid: string) {
     setActive(cid);

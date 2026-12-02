@@ -286,12 +286,10 @@ def ask_stream(body: AskReq, request: Request, user: User | None = Depends(curre
     t0 = time.perf_counter()
     idx, hits, details, msgs = _prepare(body)
     sources = llm.sources(hits, idx.meta)
-    conversation_id = None
-    if user is not None:  # signed in: the turn is saved to a conversation (created on the first question)
+    conversation_id = None  # an existing conversation to continue (signed in); a new one is made only on success
+    if user is not None:
         with history.session_scope() as s:
-            conversation_id = history.start_conversation(
-                s, user.id, body.conversation_id, idx.meta["id"], idx.meta["slug"], body.question
-            )
+            conversation_id = history.own_conversation_id(s, user.id, body.conversation_id, idx.meta["id"])
 
     def events():
         yield _sse(
@@ -329,10 +327,14 @@ def ask_stream(body: AskReq, request: Request, user: User | None = Depends(curre
             "total_ms": round((end - t0) * 1000),
             "model": info.get("model"),
         }
-        if conversation_id and answer:
+        saved_id = conversation_id
+        if user is not None and answer:  # nothing is saved for a failed answer (no empty conversations)
             with history.session_scope() as s:  # own session: the request's has closed by now
-                history.save_turn(s, conversation_id, body.question, answer, sources, details, **timing)
-        yield _sse("done", {"answer": answer, **timing, "conversation_id": conversation_id})
+                saved_id = saved_id or history.create_conversation(
+                    s, user.id, idx.meta["id"], idx.meta["slug"], body.question
+                )
+                history.save_turn(s, saved_id, body.question, answer, sources, details, **timing)
+        yield _sse("done", {"answer": answer, **timing, "conversation_id": saved_id})
 
     return StreamingResponse(
         events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
