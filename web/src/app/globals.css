@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* Colour tokens: light by default, dark from the OS setting. Components use these via Tailwind (bg-surface, text-muted …). */
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-2: #f1f1ee;
+  --ink: #1c1c1a;
+  --muted: #6b6b66;
+  --line: #e4e4df;
+  --accent: #2557d6;
+  --accent-ink: #ffffff;
+  --code: #f3f3f0;
+  --warn: #9a5b00;
+  --danger: #b42318;
+  --ok: #1b7f45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0e0d;
+    --surface: #171716;
+    --surface-2: #1f1f1d;
+    --ink: #ececea;
+    --muted: #a09f99;
+    --line: #2a2a27;
+    --accent: #7aa2ff;
+    --accent-ink: #0e0e0d;
+    --code: #1f1f1d;
+    --warn: #f0b44c;
+    --danger: #ff8a80;
+    --ok: #63d18f;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-code: var(--code);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Markdown answers */
+.prose-answer p { margin: 0.5em 0; }
+.prose-answer ul, .prose-answer ol { margin: 0.4em 0; padding-left: 1.25rem; }
+.prose-answer ul { list-style: disc; }
+.prose-answer ol { list-style: decimal; }
+.prose-answer li { margin: 0.2em 0; }
+.prose-answer h1, .prose-answer h2, .prose-answer h3, .prose-answer h4 { font-weight: 600; margin: 0.8em 0 0.3em; }
+.prose-answer code { font-family: var(--font-geist-mono); font-size: 0.85em; background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
+.prose-answer pre { background: var(--code); padding: 0.75rem; border-radius: 8px; overflow-x: auto; margin: 0.6em 0; }
+.prose-answer pre code { background: none; padding: 0; }
+.prose-answer table { border-collapse: collapse; margin: 0.6em 0; font-size: 0.9em; }
+.prose-answer th, .prose-answer td { border: 1px solid var(--line); padding: 0.3em 0.6em; text-align: left; }
+.prose-answer a { color: var(--accent); }

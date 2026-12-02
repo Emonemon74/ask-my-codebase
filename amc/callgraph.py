@@ -431,6 +431,30 @@ class CallGraph:
             found = [n for n in found if n.path == path] or found
         return sorted(found, key=lambda n: (n.is_test, n.path))
 
+    def search(self, text: str, limit: int = 20) -> list[Node]:
+        """Definitions whose name contains `text` (case-insensitive): exact > prefix > substring, real code first."""
+        q = text.strip().lower()
+        if not q:
+            return []
+        scored = []
+        for n in self.nodes:
+            if n.kind == "module":
+                continue
+            name, short = n.name.lower(), n.name.split(".")[-1].lower()
+            rank = (
+                0
+                if q in (name, short)
+                else 1
+                if short.startswith(q) or name.startswith(q)
+                else 2
+                if q in name
+                else None
+            )
+            if rank is not None:
+                scored.append((rank, n.is_test, len(n.name), n.path, n))
+        scored.sort(key=lambda t: t[:4])
+        return [t[4] for t in scored[:limit]]
+
     def impact(self, node_id: int, depth: int = 3) -> list[tuple[Node, int]]:
         """Everything that (transitively) calls this node: what might break if it changes."""
         out, seen, q = [], {node_id}, deque([(node_id, 0)])

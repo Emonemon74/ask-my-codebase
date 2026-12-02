@@ -243,3 +243,16 @@ def test_rerank_setting_now_changes_live_answers(client, monkeypatch):
     monkeypatch.setattr(settings, "rerank_model", "fake-reranker")
     reranked = client.post("/api/search", json={"repo": "o/demo", "query": "password", "k": 3}).json()["results"]
     assert [r["name"] for r in plain] != [r["name"] for r in reranked]
+
+
+def test_symbol_search_for_autocomplete(client):
+    r = client.get(f"/api/repos/{RID}/symbols", params={"q": "pass"})
+    assert r.status_code == 200
+    names = [s["name"] for s in r.json()]
+    assert names[:2] == ["get_password_hash", "verify_password"] or set(names) >= {
+        "get_password_hash",
+        "verify_password",
+    }
+    exact = client.get(f"/api/repos/{RID}/symbols", params={"q": "create_user"}).json()
+    assert exact[0]["name"] == "create_user"  # exact match first
+    assert client.get(f"/api/repos/{RID}/symbols", params={"q": ""}).status_code == 422

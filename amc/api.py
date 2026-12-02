@@ -128,6 +128,16 @@ def repo_overview(rid: str, request: Request, refresh: bool = False):
     return overview.get_overview(idx, refresh=refresh)
 
 
+@app.get("/api/repos/{rid}/symbols")
+def symbols(rid: str, q: str = Query(min_length=1, max_length=100), limit: int = Query(20, ge=1, le=50)):
+    """Find functions/classes by (part of) their name, for autocomplete in the call-graph explorer."""
+    graph = callgraph.get_graph(_index_for(rid))
+    return [
+        {"name": n.name, "kind": n.kind, "path": n.path, "start": n.start, "is_test": n.is_test}
+        for n in graph.search(q, limit)
+    ]
+
+
 @app.get("/api/repos/{rid}/symbol")
 def symbol(rid: str, name: str = Query(min_length=1, max_length=200), path: str | None = Query(None, max_length=500)):
     """Who calls `name`, what it calls, and what could break if it changes."""

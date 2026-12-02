@@ -122,6 +122,17 @@ What the numbers changed:
 
 Small question sets, so treat these as directional. Reproduce: `uv run python eval/run_modes.py` (add `--gold eval/fastapi_template_identifiers.jsonl` for the second table).
 
+## Web app
+
+A Next.js 16 + TypeScript front end in [`web/`](web/): repo dashboard, tour + streaming chat with clickable
+citations, an **interactive call-graph explorer** (React Flow; click a function to walk the graph, shareable URLs),
+and a pull-request review page. The original single-file page served by FastAPI at `/` still works as a lite UI.
+
+```bash
+uv run uvicorn amc.api:app --port 8020     # API
+cd web && npm install && npm run dev        # http://localhost:3010
+```
+
 ## Run it
 
 ```bash

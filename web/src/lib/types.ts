@@ -1,0 +1,104 @@
+// Shapes of the Python API's JSON responses (amc/api.py).
+
+export type RepoMeta = {
+  id: string;
+  slug: string;
+  sha: string;
+  ref: string;
+  files: number;
+  chunks: number;
+  indexed_at: string;
+  embed_model: string;
+};
+
+export type JobStatus = "queued" | "downloading" | "chunking" | "embedding" | "ready" | "error";
+
+export type Job = {
+  id: string;
+  slug: string;
+  status: JobStatus;
+  message: string;
+  done: number;
+  total: number;
+  seconds?: number | null;
+};
+
+export type Source = {
+  n: number;
+  path: string;
+  start: number;
+  end: number;
+  kind: string;
+  name: string;
+  score: number;
+  url: string;
+  code: string;
+};
+
+export type GraphRef = {
+  name: string;
+  kind: string;
+  path: string;
+  start: number;
+  end: number;
+  is_test: boolean;
+  url: string;
+  line?: number;
+  how?: string;
+  depth?: number;
+};
+
+export type GraphDetail = {
+  symbol: GraphRef;
+  callers: GraphRef[];
+  tested_by: GraphRef[];
+  calls: GraphRef[];
+  impact: { count: number; files: number; non_test: number; items: GraphRef[] };
+};
+
+export type SymbolMatch = { name: string; kind: string; path: string; start: number; is_test: boolean };
+
+export type SymbolResult = { matches: SymbolMatch[]; detail: GraphDetail };
+
+export type Tour = {
+  summary: string;
+  stack: string[];
+  parts: { path: string; purpose: string; url: string }[];
+  flow: string[];
+  start_here: { path: string; why: string; url: string }[];
+  questions: string[];
+};
+
+export type Overview = { tour: Tour; dropped_paths: number; notice: string | null };
+
+export type Risk = { level: "high" | "medium" | "low"; reasons: string[]; callers: number; tested: boolean };
+
+export type TestRef = { id: string; path: string; name: string; framework: string; direct: boolean };
+
+export type ImpactResult = {
+  summary: {
+    files_changed: number;
+    changed_symbols: number;
+    affected: number;
+    affected_confident: number;
+    tests: number;
+    depth: number;
+  };
+  changed: (GraphRef & { risk: Risk })[];
+  affected: (GraphRef & { depth: number; via: string[]; confident: boolean })[];
+  tests: TestRef[];
+  module_level_only: string[];
+  not_analysed: string[];
+  deleted_files: string[];
+  removed_definitions: string[];
+  removed_still_called: { name: string; uses: { path: string; line: number; url: string }[] }[];
+  no_patch?: string[];
+  review: string | null;
+  notice: string | null;
+  repo?: { id: string; slug: string; sha: string };
+  pr?: { title: string; number: number; state: string; head_sha: string };
+};
+
+export type ImpactPending = { status: "indexing"; job: Job; repo_id: string };
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
