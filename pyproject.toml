@@ -16,6 +16,8 @@ dependencies = [
     "openai>=3.61.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "redis>=8.2.0",
+    "rq>=3.0.1",
     "sqlalchemy>=2.1.9",
     "tree-sitter-language-pack>=1.28.0",
     "uvicorn[standard]>=0.55.0",
@@ -23,6 +25,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "fakeredis>=2.41.0",
     "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
@@ -31,6 +34,7 @@ dev = [
 
 [project.scripts]
 amc-mcp = "amc.mcp_server:main"
+amc-worker = "amc.worker:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -39,7 +39,7 @@ def test_client_ip_takes_hop_added_by_our_proxy(monkeypatch):
 def test_spoofed_headers_share_one_limit(monkeypatch):
     monkeypatch.setattr(settings, "trusted_proxies", 1)
     monkeypatch.setitem(api.LIMITS, "ask", (3, 600))
-    api._hits.clear()
+    api.limiter.clear()
     for fake in ("1.1.1.1", "2.2.2.2", "3.3.3.3"):
         api.limit(req(f"{fake}, 203.0.113.7"), "ask")
     with pytest.raises(api.HTTPException) as e:

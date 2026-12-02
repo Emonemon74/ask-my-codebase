@@ -15,7 +15,7 @@ META = {"id": "o__r__abc", "slug": "o/r", "sha": "abc"}
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(api, "_prepare", lambda body: (SimpleNamespace(meta=META), [], [{"symbol": "x"}], []))
-    api._hits.clear()
+    api.limiter.clear()
     return TestClient(api.app)
 
 

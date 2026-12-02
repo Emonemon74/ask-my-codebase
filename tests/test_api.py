@@ -38,7 +38,7 @@ def client(tmp_path, monkeypatch):
         {"id": RID, "slug": "o/demo", "sha": "abc123", "ref": "main", "files": 3, "embed_model": settings.embed_model},
     )
     monkeypatch.setattr(api, "registry", reg)
-    api._hits.clear()
+    api.limiter.clear()
     return TestClient(api.app)
 
 
@@ -114,7 +114,7 @@ def test_index_rejects_non_github_and_rate_limits(client, monkeypatch):
     r = client.post("/api/repos", json={"url": "https://gitlab.com/a/b"})
     assert r.status_code == 400 and "GitHub" in r.json()["detail"]
     monkeypatch.setitem(api.LIMITS, "index", (2, 3600))
-    api._hits.clear()
+    api.limiter.clear()
     codes = [client.post("/api/repos", json={"url": "https://gitlab.com/a/b"}).status_code for _ in range(3)]
     assert codes == [400, 400, 429]
 
@@ -194,7 +194,7 @@ def test_impact_for_a_pr_starts_indexing_then_answers(client, monkeypatch):
     # re-checking while it indexes must not start another job or use up the index quota
     monkeypatch.setattr(api.registry, "job", lambda rid: FakeJob())
     monkeypatch.setitem(api.LIMITS, "index", (1, 3600))
-    api._hits.clear()
+    api.limiter.clear()
     for _ in range(4):
         assert client.post("/api/impact", json={"pr_url": "https://github.com/o/demo/pull/5"}).status_code == 202
     assert len(started) == 1

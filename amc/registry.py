@@ -6,7 +6,6 @@ import threading
 import time
 import traceback
 from collections import OrderedDict
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import httpx
@@ -15,25 +14,13 @@ from .chunker import chunk_file
 from .config import settings
 from .fetch import FetchError, RepoRef, download_files, parse_github_url, resolve_commit
 from .index import RepoIndex
+from .jobs import ACTIVE, Job, make_store
+
+__all__ = ["Job", "Registry", "blob_url", "repo_id"]
 
 
 def repo_id(repo: RepoRef, sha: str) -> str:
     return f"{repo.owner}__{repo.name}__{sha[:12]}".lower()
-
-
-@dataclass
-class Job:
-    id: str
-    slug: str
-    status: str = "queued"  # queued | downloading | chunking | embedding | ready | error
-    message: str = ""
-    done: int = 0
-    total: int = 0
-    started: float = field(default_factory=time.time)
-    seconds: float | None = None
-
-    def to_dict(self) -> dict:
-        return asdict(self)
 
 
 class Registry:
@@ -41,7 +28,7 @@ class Registry:
         self.root = Path(root or settings.data_dir) / "repos"
         self.root.mkdir(parents=True, exist_ok=True)
         self._indexes: OrderedDict[str, RepoIndex] = OrderedDict()  # least recently used first
-        self._jobs: dict[str, Job] = {}
+        self.jobs = make_store()  # in memory, or in Redis when REDIS_URL is set (workers write progress there)
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(max(1, settings.max_parallel_jobs))
 
@@ -69,6 +56,8 @@ class Registry:
 
     def get(self, rid: str) -> RepoIndex:
         with self._lock:
+            if rid in self._indexes and not (self._indexes[rid].folder / "meta.json").exists():
+                del self._indexes[rid]  # evicted from disk (possibly by a worker process): don't serve a stale copy
             if rid not in self._indexes:
                 folder = self.root / rid
                 if not (folder / "meta.json").exists():
@@ -84,7 +73,7 @@ class Registry:
             return self._indexes[rid]
 
     def job(self, rid: str) -> Job | None:
-        return self._jobs.get(rid)
+        return self.jobs.get(rid)
 
     # ---- indexing ---------------------------------------------------------
     def start(self, url: str, background: bool = True) -> Job:
@@ -94,20 +83,30 @@ class Registry:
             sha, ref = resolve_commit(repo, client)
         rid = repo_id(repo, sha)
         with self._lock:
-            existing = self._jobs.get(rid)
-            if existing and existing.status not in ("error",):
-                return existing
             if (self.root / rid / "meta.json").exists():
                 job = Job(rid, repo.slug, "ready", "Already indexed")
-                self._jobs[rid] = job
+                self.jobs.save(job)
                 return job
+            existing = self.jobs.get(rid)
+            if existing and existing.status in ACTIVE:
+                return existing  # already queued or running (here or in a worker)
             job = Job(rid, repo.slug)
-            self._jobs[rid] = job
-        args = (job, repo, sha, ref)
-        if background:
-            threading.Thread(target=self._run, args=args, daemon=True).start()
+            self.jobs.save(job)
+        if settings.redis_url and background:
+            from .worker import JOB_TIMEOUT, index_job, queue
+
+            queue().enqueue_call(
+                func=index_job,
+                args=(rid, repo.owner, repo.name, sha, ref),
+                timeout=JOB_TIMEOUT,
+                result_ttl=3600,
+                failure_ttl=86400,
+                description=f"index {repo.slug}@{sha[:7]}",
+            )
+        elif background:
+            threading.Thread(target=self._run, args=(job, repo, sha, ref), daemon=True).start()
         else:
-            self._run(*args)
+            self._run(job, repo, sha, ref)
         return job
 
     def _evict(self, keep: str) -> None:
@@ -119,7 +118,7 @@ class Registry:
                 continue
             with self._lock:
                 self._indexes.pop(rid, None)
-                self._jobs.pop(rid, None)
+            self.jobs.delete(rid)
             shutil.rmtree(meta.parent, ignore_errors=True)
 
     def _run(self, job: Job, repo: RepoRef, sha: str, ref: str) -> None:
@@ -130,12 +129,15 @@ class Registry:
     def _run_job(self, job: Job, repo: RepoRef, sha: str, ref: str) -> None:
         folder = self.root / job.id
         tmp = self.root / f".{job.id}.tmp"
+        save = self.jobs.save  # every step is saved, so the API sees a worker's progress (and its heartbeat)
         try:
             job.status = "downloading"
+            save(job)
             with httpx.Client(timeout=120, follow_redirects=True) as client:
                 files = download_files(repo, sha, client)
 
             job.status, job.message = "chunking", f"{len(files)} files"
+            save(job)
             chunks = []
             for path in sorted(files):
                 chunks.extend(chunk_file(path, files[path]))
@@ -149,9 +151,11 @@ class Registry:
                 p.write_text(text)
 
             job.status, job.total = "embedding", len(chunks)
+            save(job)
 
             def progress(done, total):
                 job.done = done
+                save(job)
 
             meta = {
                 "id": job.id,
@@ -173,6 +177,7 @@ class Registry:
             job.status, job.message = "error", f"Indexing failed: {type(e).__name__}"
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+            save(job)
 
 
 def blob_url(meta: dict, path: str, start: int, end: int) -> str:

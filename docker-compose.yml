@@ -1,6 +1,6 @@
-# Local services. `docker compose up -d db` starts Postgres for the API:
-#   DATABASE_URL=postgresql+psycopg://amc:amc@127.0.0.1:5434/amc
-# (5434 because other local projects use 5432/5433.)
+# Local services. `docker compose up -d db redis` starts Postgres and Redis for the API:
+#   DATABASE_URL=postgresql+psycopg://amc:amc@127.0.0.1:5434/amc   (5434: other local projects use 5432/5433)
+#   REDIS_URL=redis://127.0.0.1:6379/0                              (then run workers: uv run amc-worker)
 services:
   db:
     image: postgres:17-alpine
@@ -18,5 +18,19 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]  # queued jobs survive a Redis restart
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
 volumes:
   pgdata:
+  redisdata:

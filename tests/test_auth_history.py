@@ -68,7 +68,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "registry", reg)
     monkeypatch.setattr(llm, "stream_chat", lambda msgs, **kw: iter(["It hashes ", "the password [1]."]))
     monkeypatch.setattr(llm, "chat", lambda *a, **k: "**What changed** ...")
-    api._hits.clear()
+    api.limiter.clear()
     yield TestClient(api.app)
     db.engine().dispose()  # release pooled connections (Postgres) before the next test resets the schema
     db.engine.cache_clear()

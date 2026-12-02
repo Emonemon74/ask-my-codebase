@@ -333,12 +333,30 @@ A single file, no build step. Repo picker → indexing progress bar (polls statu
 
 ---
 
+## 13b. Workers and shared state (`jobs.py`, `worker.py`, `ratelimit.py`)
+
+With `REDIS_URL` set:
+- `Registry.start()` saves a `queued` `Job` in Redis (`amc:job:<id>`, JSON, 7-day TTL) and enqueues
+  `worker.index_job(rid, owner, name, sha, ref)` on the RQ queue `amc-index` (timeout 30 min). A job already
+  queued/running is returned instead of enqueuing a duplicate.
+- `amc-worker` runs an RQ `SimpleWorker` (jobs run in the worker process: the embedding model stays loaded, and no
+  `fork()` of a process with native libraries loaded, which is unsafe on macOS). `_run_job` saves the job at every
+  step and on every embedding batch; each save refreshes `updated`, the heartbeat.
+- `RedisJobStore.get` reports an active job with no save for `STALE_SECONDS` (600) as `error`, so a crashed worker's
+  job can be started again.
+- Rate limits: `RedisLimiter` keeps a sorted set of request timestamps per `(bucket, ip)`; trim, count and add run
+  in one `MULTI/EXEC`; a refused request is removed again so it doesn't use up the window.
+- Workers and API share the data folder (same machine or a shared volume). The API drops a cached index whose
+  folder a worker evicted.
+
+Without `REDIS_URL`: `MemoryJobStore` + `MemoryLimiter` + threads in the API process (unchanged behaviour).
+
 ## 14. Concurrency model
 
 - uvicorn, **one process**. Sync FastAPI routes run in a thread pool.
 - Index jobs: daemon threads; `Semaphore(max_parallel_jobs)` queues them.
 - Locks: `Registry._lock` (jobs + LRU), `index._model_lock` (embedder singleton), `rerank._lock`, `rewrite._lock` (cache file), `callgraph._locks[id]` and `overview._locks[id]` (build once per repo).
-- Not shared across processes: jobs, rate limits, PR cache, LRU. Running several workers would break the rate limits and job status.
+- Without Redis, jobs and rate limits live in the API process (one API process). With `REDIS_URL` they are shared, so several API processes and any number of workers can run. Still per process: the PR cache and the LRU of loaded indexes (both safe to duplicate).
 
 ---
 
@@ -374,5 +392,5 @@ Evaluation (`eval/`) is separate from the tests: `run_eval.py` (R@k, MRR, multi-
 | 4 | `impact._pr_cache` | no size limit | ✅ fixed: LRU, 64 entries |
 | 5 | `impact.fetch_pr` | files without `patch` silently skipped | ✅ fixed: reported as `no_patch` |
 | 6 | `impact.DEF_LINE` | regex missed several definition styles | ✅ fixed: `DEF_PATTERNS` for 8 languages (21 cases); multi-line signatures remain (tree-sitter on the old side) |
-| 7 | process state | jobs/rate limits lost on restart; single worker only | ⏸ by design until scaling is needed (SQLite/Redis) |
+| 7 | process state | jobs/rate limits lost on restart; single worker only | ✅ fixed when `REDIS_URL` is set: Redis job store + RQ workers + shared rate limits (in-process mode unchanged) |
 | 8 | `llm.chat/stream_chat` | new `OpenAI` client per call | ✅ fixed: one client per endpoint/key |

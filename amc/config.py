@@ -56,7 +56,10 @@ class Settings(BaseSettings):
     rerank_fuse: bool = False  # blend the reranker's order with the first-stage order instead of replacing it
     max_repos: int = 40  # oldest indexed repos are deleted beyond this (keeps a public server's disk bounded)
     max_loaded_indexes: int = 4  # indexes kept in RAM at once; the rest reload from disk on demand
-    max_parallel_jobs: int = 1  # indexing is CPU/RAM heavy; others wait in a queue
+    max_parallel_jobs: int = 1  # per process: indexing is CPU/RAM heavy; others wait in a queue
+    # Optional: a Redis queue + separate `amc-worker` processes for indexing, and rate limits shared by several
+    # API processes. Unset = everything in the API process (fine for one machine). e.g. redis://127.0.0.1:6379/0
+    redis_url: str = ""
     # Number of reverse proxies in front of the app (Railway/Render/nginx = 1). The client IP for rate
     # limiting is taken that many entries from the RIGHT of X-Forwarded-For, which a visitor can't fake.
     trusted_proxies: int = 0

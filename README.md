@@ -148,6 +148,24 @@ read-only **share links** that can be turned off again. Without login configured
 Set up: create an OAuth app at <https://github.com/settings/developers> with callback
 `http://localhost:3010/api/auth/github/callback`, then put `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `.env`.
 
+## Background workers (optional Redis)
+
+Set `REDIS_URL` and indexing moves out of the API into **RQ workers** (`uv run amc-worker`, run as many as you
+like); job status/progress and rate limits live in Redis so several API processes and workers share them.
+Without `REDIS_URL` everything runs in the API process as before.
+
+```bash
+docker compose up -d db redis
+export DATABASE_URL=postgresql+psycopg://amc:amc@127.0.0.1:5434/amc REDIS_URL=redis://127.0.0.1:6379/0
+uv run uvicorn amc.api:app --port 8020 &   uv run amc-worker &   uv run amc-worker &
+```
+
+Measured with 2 workers on one laptop: `markupsafe` (139 pieces) and `starlette` (1,974 pieces) submitted together
+ran at the same time on different workers; markupsafe was ready in **34 s instead of waiting ~205 s** behind
+starlette. Total time improved less (172 s vs 204 s of work) because embedding already uses every CPU core, so the
+win on one machine is that small jobs don't queue behind big ones; more machines add throughput. A job whose worker
+dies stops sending heartbeats and becomes restartable after 10 minutes instead of looking "running" forever.
+
 ## Run it
 
 ```bash

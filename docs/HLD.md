@@ -229,8 +229,8 @@ In memory: up to `MAX_LOADED_INDEXES` (4) indexes (LRU), the job table, rate-lim
 
 ## 11. Scaling path (if it ever needs it)
 
-1. Move job state, rate limits and the PR cache to Redis/SQLite → several workers.
-2. Separate indexing workers from the API (queue such as RQ/Celery); store indexes in object storage.
+1. ✅ Job state and rate limits in Redis; indexing in separate RQ workers (`REDIS_URL`, `amc-worker`).
+2. Store indexes in object storage so workers can run on other machines (today they share a folder).
 3. Switch to an approximate FAISS index (HNSW) and a vectorised/inverted BM25 for repos well above 20k pieces.
 4. Incremental re-indexing per changed file (roadmap Phase 2).
 

@@ -2,7 +2,6 @@
 
 import json
 import time
-from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from .auth import current_user
 from .config import settings
 from .db import User
 from .fetch import FetchError, RepoRef
+from .ratelimit import make_limiter
 from .registry import Registry, blob_url, repo_id
 from .retrieval import retrieve
 
@@ -33,7 +33,7 @@ registry = Registry()
 WEB = Path(__file__).parent / "web"
 
 # Small per-visitor limits so a public demo can't burn the free AI quota or the CPU.
-_hits: dict[tuple[str, str], deque] = defaultdict(deque)
+limiter = make_limiter()  # in memory, or shared through Redis when REDIS_URL is set
 LIMITS = {"index": (5, 3600), "ask": (30, 600)}
 
 
@@ -49,16 +49,8 @@ def client_ip(request: Request) -> str:
 
 def limit(request: Request, bucket: str) -> None:
     n, window = LIMITS[bucket]
-    now = time.time()
-    if len(_hits) > 10_000:  # forget idle visitors so the table can't grow forever
-        for key in [k for k, q in _hits.items() if not q or q[-1] < now - 3600]:
-            del _hits[key]
-    q = _hits[(bucket, client_ip(request))]
-    while q and q[0] < now - window:
-        q.popleft()
-    if len(q) >= n:
+    if not limiter.allow(bucket, client_ip(request), n, window):
         raise HTTPException(429, "Too many requests, please wait a few minutes.")
-    q.append(now)
 
 
 class IndexReq(BaseModel):
