@@ -256,3 +256,28 @@ def test_symbol_search_for_autocomplete(client):
     exact = client.get(f"/api/repos/{RID}/symbols", params={"q": "create_user"}).json()
     assert exact[0]["name"] == "create_user"  # exact match first
     assert client.get(f"/api/repos/{RID}/symbols", params={"q": ""}).status_code == 422
+
+
+# ---- metrics and readiness ------------------------------------------------------------
+def test_metrics_use_route_templates_not_raw_paths(client):
+    client.get(f"/api/repos/{RID}/status")
+    client.get("/api/repos/another__repo__000000000000/status")
+    body = client.get("/metrics").text
+    assert 'route="/api/repos/{rid}/status"' in body  # one series per endpoint
+    assert RID not in body  # never the real id (unbounded label values)
+    assert "amc_http_request_seconds_bucket" in body and "amc_repos_indexed 1.0" in body
+
+
+def test_answer_and_llm_metrics(client, monkeypatch):
+    from amc import metrics
+
+    monkeypatch.setattr(llm, "stream_chat", lambda msgs, info=None, **kw: iter(["ok"]))
+    before = metrics.ASK_OUTCOMES.labels("ok")._value.get()
+    client.post("/api/ask/stream", json={"repo": "o/demo", "question": "how are passwords hashed"})
+    assert metrics.ASK_OUTCOMES.labels("ok")._value.get() == before + 1
+    assert metrics.ASK_FIRST_TOKEN._sum.get() > 0
+
+
+def test_readyz_reports_the_database(client):
+    r = client.get("/api/readyz")
+    assert r.status_code == 200 and r.json()["database"] == "ok"

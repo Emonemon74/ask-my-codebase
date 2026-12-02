@@ -210,26 +210,59 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 
 ## Deploy
 
-The Docker image is self-contained (embedding model and parsers are baked in at build time). Needs **at least
-1 GB RAM**: indexing peaks around 820 MB. Set `LLM_API_KEY` as a secret; `TRUSTED_PROXIES=1` is already set in
-the Dockerfile for one platform proxy in front.
+### Full stack on one server (recommended)
 
-**Railway** (`railway.json` is included):
-```bash
-railway init                               # or `railway link` to an existing project
-railway variable set LLM_API_KEY --stdin   # paste your Groq key (stays out of shell history)
-railway volume add -m /app/data            # keep indexes across deploys
-railway up                                 # build the Dockerfile and deploy
-railway domain                             # get a public URL
+`docker-compose.prod.yml` runs everything behind **Caddy** with automatic HTTPS:
+
 ```
-**Render:** `render.yaml` is a blueprint (standard plan, 5 GB disk at `/app/data`).
+Internet ─▶ Caddy :443 ─┬─ /api/* ─▶ api (FastAPI)  ─┬─▶ Postgres (users, history)
+   (HTTP → HTTPS)        └─ /*     ─▶ web (Next.js)   ├─▶ Redis (queue, job status, rate limits)
+                                                       └─▶ data volume (indexes) ◀── worker × N (RQ)
+Prometheus ── scrapes api /metrics + every worker ──▶ Grafana dashboard   (both on 127.0.0.1 only)
+```
+
+```bash
+git clone https://github.com/Emonemon74/ask-my-codebase && cd ask-my-codebase
+cp deploy/.env.prod.example deploy/.env.prod     # set DOMAIN, passwords, SECRET_KEY, LLM_API_KEY …
+docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+ssh -L 3001:localhost:3001 you@server            # then open http://localhost:3001 for Grafana
+```
+
+- Needs **≥ 4 GB RAM** for 2 workers (each indexing job peaks ~800 MB); `WORKER_REPLICAS=1` on 2 GB.
+- Missing secrets stop `docker compose` with a clear message instead of starting with empty passwords.
+- Images run as non-root; the embedding model and all parsers are baked in at build time.
+- `/api/readyz` checks the database and Redis; `/metrics` is never routed by Caddy.
+- **CD:** `.github/workflows/deploy.yml` builds both images on every push to `main` and pushes them to
+  `ghcr.io/<owner>/ask-my-codebase-{api,web}`; if `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_SSH_KEY` secrets are set it
+  pulls and restarts them on the server over SSH (set `IMAGE_PREFIX` in `deploy/.env.prod` to use the registry images).
+
+**Tested locally** (whole stack in Docker, `DOMAIN=localhost` on ports 8080/8443): HTTPS + HTTP→HTTPS redirect,
+security headers, `/metrics` 404 from outside, a repo indexed by the worker container, answers streamed through Caddy
+(sources in 0.14–0.19 s, first word 0.8–1.3 s warm), Prometheus scraping the API and the worker (found through Docker
+DNS), Grafana provisioned with the dashboard, and every dashboard query checked against live Prometheus. Loading the
+embedding model at startup cut the first question after a restart from 6.5 s to 2.6 s.
+
+### Single container (Railway / Render)
+
+The API image alone (`Dockerfile`, `railway.json`, `render.yaml`) still works: without `REDIS_URL` it indexes in-process,
+and without `DATABASE_URL` it uses SQLite in the data volume. The image runs as a non-root user, and these platforms
+mount volumes as root: on Railway set `RAILWAY_RUN_UID=0`. Railway CLI: `railway init`, `railway variable set
+LLM_API_KEY --stdin`, `railway volume add -m /app/data`, `railway up`, `railway domain`.
 
 **AI budget:** Groq's free tier gives the main model about 200k tokens/day (~30 answers). When it runs out, answers
 automatically come from `LLM_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`), each with its
 own budget. For real traffic, use a paid key.
 
-Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 -> 5000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
-`MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL` (see `amc/config.py`).
+Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 → 5,000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
+`MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL`, `METRICS_ENABLED`, `PRELOAD_MODEL` (see `amc/config.py`).
+
+## Observability
+
+Prometheus metrics (`amc/metrics.py`): requests and latency per route *template* (not per repo, so label counts stay
+bounded), time to first word and full answer, answers by outcome, LLM calls by model and outcome (rate limits show
+which fallback model answered), index jobs, duration and size, queue depth, impact reviews. The provisioned Grafana
+dashboard (`deploy/grafana/dashboards/ask-my-codebase.json`) has 15 panels: overview stats, traffic, answers and AI,
+indexing.
 
 ## Design docs
 
@@ -255,4 +288,11 @@ Covers streaming (event order, AI down before the first word, cut off mid-answer
 
 ## Stack
 
-Python 3.13 · FastAPI · FAISS · fastembed (`BAAI/bge-small-en-v1.5`, ONNX, CPU) · tree-sitter · BM25 · MCP Python SDK · any OpenAI-compatible LLM (Groq by default) · Docker
+**Backend:** Python 3.13 · FastAPI · SQLAlchemy 2 + Alembic · Postgres / SQLite · Redis + RQ workers · FAISS ·
+fastembed (`BAAI/bge-small-en-v1.5`, ONNX, CPU) · tree-sitter · BM25 · MCP Python SDK · any OpenAI-compatible LLM
+(Groq by default, with fallback models) · Prometheus client
+
+**Frontend:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · React Flow
+
+**Ops:** Docker (non-root images) · Docker Compose · Caddy (automatic HTTPS) · Prometheus · Grafana ·
+GitHub Actions (lint, types, tests on Postgres, web build, image publishing to GHCR, SSH deploy)

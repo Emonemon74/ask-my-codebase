@@ -105,9 +105,21 @@ BODY_TYPES = {
 
 
 @cache
+def _configure_parsers() -> None:
+    from .config import settings
+
+    if settings.parsers_dir:  # e.g. parsers baked into the Docker image at build time
+        from tree_sitter_language_pack import configure
+        from tree_sitter_language_pack.options import PackConfig
+
+        configure(PackConfig(cache_dir=settings.parsers_dir))
+
+
+@cache
 def _parser(lang: str):
     from tree_sitter_language_pack import get_parser
 
+    _configure_parsers()
     return get_parser(lang)
 
 

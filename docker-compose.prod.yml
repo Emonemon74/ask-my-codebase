@@ -1,0 +1,133 @@
+# Production stack on one server:
+#   Caddy (HTTPS) -> web (Next.js) and /api -> api (FastAPI); RQ workers; Postgres; Redis; Prometheus; Grafana.
+#
+#   cp deploy/.env.prod.example deploy/.env.prod   # fill it in
+#   docker compose -f docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+#
+# Needs >= 4 GB RAM for 2 workers (each indexing job peaks around 800 MB); set WORKER_REPLICAS=1 on 2 GB.
+# Only Caddy is reachable from outside; Prometheus and Grafana listen on 127.0.0.1 (use an SSH tunnel).
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://amc:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/amc
+  REDIS_URL: redis://redis:6379/0
+  SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
+  PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  TRUSTED_PROXIES: "1"
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+
+  web:
+    build: { context: ./web, args: { API_URL: "http://api:8000" } }
+    image: ${IMAGE_PREFIX:-ask-my-codebase}-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    build: .
+    image: ${IMAGE_PREFIX:-ask-my-codebase}-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - data:/app/data
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    image: ${IMAGE_PREFIX:-ask-my-codebase}-api:${IMAGE_TAG:-latest}
+    command: ["/app/.venv/bin/amc-worker"]
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      AUTO_MIGRATE: "false"  # the API owns migrations
+    volumes:
+      - data:/app/data  # shares indexes with the API
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
+    healthcheck:
+      disable: true  # no HTTP server; RQ tracks worker heartbeats in Redis
+    depends_on:
+      api: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: amc
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U amc -d amc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    depends_on: [prometheus]
+
+volumes:
+  data:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
+  promdata:
+  grafanadata:

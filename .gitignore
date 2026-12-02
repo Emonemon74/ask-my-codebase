@@ -4,3 +4,4 @@ __pycache__/
 data/
 *.pyc
 .pytest_cache/
+deploy/.env.prod

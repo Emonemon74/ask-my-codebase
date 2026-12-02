@@ -5,6 +5,7 @@ import type { NextConfig } from "next";
 const API = process.env.API_URL?.replace(/\/$/, "") ?? `http://127.0.0.1:${process.env.API_PORT ?? "8020"}`;
 
 const nextConfig: NextConfig = {
+  output: "standalone", // a self-contained server for the Docker image (web/Dockerfile)
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

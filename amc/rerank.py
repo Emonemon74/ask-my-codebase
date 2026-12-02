@@ -19,7 +19,7 @@ def get_model(name: str):
         if name not in _models:
             from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-            _models[name] = TextCrossEncoder(name, cache_dir=str(settings.data_dir / "models"))
+            _models[name] = TextCrossEncoder(name, cache_dir=settings.models_dir or str(settings.data_dir / "models"))
         return _models[name]
 
 

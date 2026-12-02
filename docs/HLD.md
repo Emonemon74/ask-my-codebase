@@ -203,7 +203,9 @@ In memory: up to `MAX_LOADED_INDEXES` (4) indexes (LRU), the job table, rate-lim
 | **LLM only explains computed facts** | lists are reproducible and testable; AI can't invent callers or tests | the review is only as good as the graph |
 | **Model fallback chain** on rate limits | the free tier runs out (~30 answers/day on the main model) | answer quality varies by model; the model used is reported |
 | **SSE streaming, sources first** | something useful on screen in ~0.5 s | more client logic (partial answers, reconnects) |
-| **Single process, in-memory state** | simple to run and reason about | jobs/rate limits reset on restart; one worker only |
+| **One process by default; Redis + RQ workers when `REDIS_URL` is set** | simple locally, scales out in production | workers share the data folder (same host or shared volume) |
+| **Caddy in front, `/api` straight to FastAPI** | automatic HTTPS; streamed answers aren't buffered by the web server | one more container |
+| **Prometheus + Grafana, route-template labels** | latency/errors/AI outcomes visible per endpoint; bounded cardinality | Prometheus/Grafana bound to localhost (SSH tunnel) |
 
 ## 9. Non-functional requirements
 

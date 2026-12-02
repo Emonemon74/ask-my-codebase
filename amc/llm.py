@@ -11,6 +11,7 @@ from openai.types.chat import ChatCompletionMessageParam
 
 from .config import settings
 from .index import Hit
+from .metrics import LLM_CALLS
 from .registry import blob_url
 
 SYSTEM = """You explain a codebase to a developer who is new to it.
@@ -137,9 +138,11 @@ def chat(
             )
         except Exception as e:
             error = e
+            LLM_CALLS.labels(name, "rate_limited" if _rate_limited(e) else "error").inc()
             if _rate_limited(e):
                 continue  # this model's budget is used up: try the next one
             raise _unavailable(e) from e
+        LLM_CALLS.labels(name, "ok").inc()
         if info is not None:  # per call, so concurrent requests never see each other's values
             info["model"] = name
             info["ms"] = (time.perf_counter() - started) * 1000  # the API call only, not any pacing wait
@@ -194,10 +197,12 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200, info: dict | None = No
             stream = client.chat.completions.create(
                 model=name, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True
             )
+            LLM_CALLS.labels(name, "ok").inc()
             if info is not None:
                 info["model"] = name
             break
         except Exception as e:
+            LLM_CALLS.labels(name, "rate_limited" if _rate_limited(e) else "error").inc()
             if _rate_limited(e):
                 error = e
                 continue

@@ -53,6 +53,10 @@ def main() -> None:
 
     if not settings.redis_url:
         raise SystemExit("Set REDIS_URL (e.g. redis://127.0.0.1:6379/0) to run a worker.")
+    if settings.worker_metrics_port:
+        from prometheus_client import start_http_server
+
+        start_http_server(settings.worker_metrics_port)  # indexing metrics for Prometheus
     SimpleWorker([queue()], connection=redis_conn()).work(with_scheduler=False)
 
 

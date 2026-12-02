@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import auth, callgraph, db, history, impact, llm, overview
+from . import auth, callgraph, db, history, impact, llm, metrics, overview
 from .auth import current_user
 from .config import settings
 from .db import User
@@ -23,10 +23,19 @@ from .retrieval import retrieve
 async def lifespan(_app: FastAPI):
     if settings.auto_migrate:
         db.migrate()  # create/upgrade the history tables (SQLite by default, Postgres with DATABASE_URL)
+    if settings.preload_model:
+        # Load the embedding model now, in the background, so the first visitor's question isn't the one that
+        # pays for it (measured: first word 6.5 s cold vs ~1 s warm). Startup and health checks don't wait.
+        import threading
+
+        from .index import get_model
+
+        threading.Thread(target=get_model, daemon=True, name="preload-embedding-model").start()
     yield
 
 
 app = FastAPI(title="Ask My Codebase", lifespan=lifespan)
+app.middleware("http")(metrics.middleware)
 app.include_router(auth.router)
 app.include_router(history.router)
 registry = Registry()
@@ -98,6 +107,35 @@ def home():
 @app.get("/api/healthz")
 def healthz():
     return {"ok": True, "llm": bool(settings.llm_api_key), "embed_model": settings.embed_model}
+
+
+@app.get("/api/readyz")
+def readyz():
+    """Ready to serve: the database answers and, if configured, Redis too. (/api/healthz = the process is up.)"""
+    checks: dict[str, str] = {}
+    try:
+        with db.engine().connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+        checks["database"] = "ok"
+    except Exception as e:
+        checks["database"] = f"error: {type(e).__name__}"
+    if settings.redis_url:
+        from .jobs import redis_conn
+
+        try:
+            redis_conn().ping()
+            checks["redis"] = "ok"
+        except Exception as e:
+            checks["redis"] = f"error: {type(e).__name__}"
+    ok = all(v == "ok" for v in checks.values())
+    return JSONResponse({"ok": ok, **checks}, status_code=200 if ok else 503)
+
+
+if settings.metrics_enabled:
+
+    @app.get("/metrics", include_in_schema=False)
+    def prometheus_metrics():
+        return metrics.metrics_response(registry)
 
 
 @app.get("/api/repos")
@@ -183,6 +221,7 @@ def change_impact(body: ImpactReq, request: Request, user: User | None = Depends
     else:
         raise HTTPException(422, "Send a pr_url, or a diff together with the repo it applies to.")
     result = impact.analyse(idx, diff, depth=body.depth)
+    metrics.REVIEWS.labels("pr" if pr else "diff").inc()
     if body.review:
         limit(request, "ask")
         impact.add_review(result, diff)
@@ -273,11 +312,17 @@ def ask_stream(body: AskReq, request: Request, user: User | None = Depends(curre
                 parts.append(piece)
                 yield _sse("token", {"t": piece})
         except llm.LLMUnavailable as e:
+            metrics.ASK_OUTCOMES.labels("ai_unavailable").inc()
             yield _sse("error", {"notice": str(e)})
             return
         except llm.LLMInterrupted as e:
+            metrics.ASK_OUTCOMES.labels("cut_off").inc()
             yield _sse("error", {"notice": str(e), "partial": True})
         end = time.perf_counter()
+        if first is not None:
+            metrics.ASK_FIRST_TOKEN.observe(first - t0)
+            metrics.ASK_TOTAL.observe(end - t0)
+            metrics.ASK_OUTCOMES.labels("ok").inc()
         answer = llm.fix_citations("".join(parts))
         timing = {
             "first_token_ms": round((first - t0) * 1000) if first else None,

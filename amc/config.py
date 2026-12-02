@@ -12,6 +12,10 @@ class Settings(BaseSettings):
 
     # Embeddings run locally (ONNX via fastembed), so indexing costs nothing per call.
     embed_model: str = "BAAI/bge-small-en-v1.5"
+    # Where downloaded model files and tree-sitter parsers live. Empty = data/models and the parser library's own
+    # cache. The Docker image bakes both into /opt/amc, outside the data volume, so a volume never hides them.
+    models_dir: str = ""
+    parsers_dir: str = ""
 
     # Answers come from any OpenAI-compatible chat endpoint (Groq by default).
     llm_base_url: str = "https://api.groq.com/openai/v1"
@@ -39,6 +43,7 @@ class Settings(BaseSettings):
     session_days: int = 30
     cookie_secure: bool = False  # True when served over HTTPS
     auto_migrate: bool = True  # run database migrations when the API starts
+    preload_model: bool = True  # load the embedding model at startup (background) instead of on the first question
 
     # Optional: raises GitHub's API limit from 60 to 5000 requests/hour.
     github_token: str = ""
@@ -60,6 +65,10 @@ class Settings(BaseSettings):
     # Optional: a Redis queue + separate `amc-worker` processes for indexing, and rate limits shared by several
     # API processes. Unset = everything in the API process (fine for one machine). e.g. redis://127.0.0.1:6379/0
     redis_url: str = ""
+
+    # Prometheus metrics: GET /metrics on the API; each worker serves its own on this port (0 = off).
+    metrics_enabled: bool = True
+    worker_metrics_port: int = 9100
     # Number of reverse proxies in front of the app (Railway/Render/nginx = 1). The client IP for rate
     # limiting is taken that many entries from the RIGHT of X-Forwarded-For, which a visitor can't fake.
     trusted_proxies: int = 0

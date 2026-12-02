@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from . import metrics
 from .chunker import chunk_file
 from .config import settings
 from .fetch import FetchError, RepoRef, download_files, parse_github_url, resolve_commit
@@ -178,6 +179,11 @@ class Registry:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
             save(job)
+            if job.status in ("ready", "error"):  # counted in whichever process ran it (API thread or worker)
+                metrics.INDEX_JOBS.labels(job.status).inc()
+                if job.status == "ready":
+                    metrics.INDEX_SECONDS.observe(time.time() - job.started)
+                    metrics.INDEX_PIECES.observe(job.total)
 
 
 def blob_url(meta: dict, path: str, start: int, end: int) -> str:

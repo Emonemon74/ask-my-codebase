@@ -1,0 +1,25 @@
+# Automatic HTTPS for {$DOMAIN} (Let's Encrypt / ZeroSSL; for DOMAIN=localhost Caddy uses its own local CA).
+# No account email is needed. To get expiry notices, add a global block:  { email you@example.com }
+
+{$DOMAIN} {
+	# The API: straight to FastAPI. No compression here and no buffering, so streamed answers (SSE) arrive
+	# word by word. /metrics is not under /api, so it's never reachable from outside.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

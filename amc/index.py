@@ -30,7 +30,9 @@ def get_model():
             from fastembed import TextEmbedding
 
             # Keep the model files in our data folder (the default is a temp dir the OS may wipe).
-            _model = TextEmbedding(settings.embed_model, cache_dir=str(settings.data_dir / "models"))
+            _model = TextEmbedding(
+                settings.embed_model, cache_dir=settings.models_dir or str(settings.data_dir / "models")
+            )
         return _model
 
 
