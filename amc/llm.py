@@ -69,8 +69,17 @@ class TokenPacer:
 
 
 _pacers: dict[str, TokenPacer] = {}  # Groq counts the token budget per model
-last_call_ms = 0.0  # duration of the most recent chat() API call, excluding any pacing wait
-last_model = ""  # which model actually answered the most recent call (the main one or a fallback)
+_clients: dict[tuple, OpenAI] = {}
+_clients_lock = threading.Lock()
+
+
+def _client() -> OpenAI:
+    """One HTTP client per (endpoint, key): reuses connections instead of building a client per call."""
+    key = (OpenAI, settings.llm_base_url, settings.llm_api_key)
+    with _clients_lock:
+        if key not in _clients:
+            _clients[key] = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
+        return _clients[key]
 
 
 def _models(model: str | None) -> list[str]:
@@ -116,9 +125,8 @@ def chat(
     """One chat completion; every failure becomes LLMUnavailable with a message fit for users."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
-    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
+    client = _client()
     extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_mode else {}
-    global last_call_ms, last_model
     error: Exception | None = None
     for name in _models(model):
         _pace(msgs, max_tokens, name)
@@ -132,9 +140,9 @@ def chat(
             if _rate_limited(e):
                 continue  # this model's budget is used up: try the next one
             raise _unavailable(e) from e
-        last_call_ms, last_model = (time.perf_counter() - started) * 1000, name
-        if info is not None:
-            info["model"] = name  # per-call, unlike the module globals which concurrent requests share
+        if info is not None:  # per call, so concurrent requests never see each other's values
+            info["model"] = name
+            info["ms"] = (time.perf_counter() - started) * 1000  # the API call only, not any pacing wait
         return r.choices[0].message.content or ""
     assert error is not None
     raise _unavailable(error) from error
@@ -177,8 +185,7 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200, info: dict | None = No
     errors after it raise LLMInterrupted so the caller can keep the partial answer."""
     if not settings.llm_api_key:
         raise LLMUnavailable("No LLM key configured; showing search results only.")
-    client = OpenAI(base_url=settings.llm_base_url, api_key=settings.llm_api_key, timeout=90)
-    global last_model
+    client = _client()
     stream = None
     error: Exception | None = None
     for name in _models(None):
@@ -187,7 +194,6 @@ def stream_chat(msgs: list[dict], max_tokens: int = 1200, info: dict | None = No
             stream = client.chat.completions.create(
                 model=name, messages=_typed(msgs), temperature=0.2, max_tokens=max_tokens, stream=True
             )
-            last_model = name
             if info is not None:
                 info["model"] = name
             break

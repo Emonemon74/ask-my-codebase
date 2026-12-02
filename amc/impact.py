@@ -15,14 +15,14 @@ missed, and results reached only through low-confidence links are flagged `confi
 
 import re
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
 import httpx
 
 from . import callgraph, llm
-from .callgraph import CallGraph, Node
+from .callgraph import SKIP_NAMES, CallGraph, Node
 from .fetch import FetchError, _headers
 from .index import RepoIndex
 from .registry import blob_url
@@ -31,9 +31,40 @@ MAX_AFFECTED = 300
 MAX_PR_FILES = 300
 DIFF_CHARS_FOR_AI = 6000
 
-DEF_LINE = re.compile(
-    r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function|fn|func|struct|interface)\s+(\w+)"
-)
+# Lines that START a definition, per style. Each pattern captures the defined name.
+DEF_PATTERNS = [
+    # def f / class C / function f / fn f / func f / fun f / struct S / interface I (optionally export/async/pub)
+    re.compile(
+        r"^\s*(?:export\s+)?(?:default\s+)?(?:pub(?:\(\w+\))?\s+)?(?:async\s+)?"
+        r"(?:def|class|function|fn|func|fun|struct|interface|trait|enum)\s+(\w+)"
+    ),
+    re.compile(r"^\s*func\s*\([^)]*\)\s*(\w+)\s*[\[(]"),  # Go method: func (r *T) Name(
+    # const f = (...) => / const f = async x => / let f = function
+    re.compile(
+        r"^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)"
+    ),
+    re.compile(r"^\s*((?:\w+\.)*\w+)\s*=\s*(?:async\s+)?function\b"),  # res.json = function / exports.x = function
+    # Java / C# / Kotlin-style methods: modifiers, a return type, then name( ... with no ; at the end
+    re.compile(
+        r"^\s*(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|async|synchronized)\s+)+"
+        r"[\w<>\[\],.?\s]*?\b(\w+)\s*\([^;]*$"
+    ),
+]
+
+
+def defined_name(line: str) -> str | None:
+    """The name a line defines, if it starts a function/class/method in any supported style."""
+    for pat in DEF_PATTERNS:
+        m = pat.match(line)
+        if m:
+            name = m.group(1)
+            for prefix in ("module.exports.", "exports."):
+                if name.startswith(prefix):
+                    name = name[len(prefix) :]
+            return name
+    return None
+
+
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 PR_URL = re.compile(r"^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
 
@@ -62,7 +93,7 @@ def parse_diff(text: str) -> DiffInfo:
     def end_removal(replaced: bool = False) -> None:
         if not removed:
             return
-        names = [m.group(1) for line in removed if (m := DEF_LINE.match(line))]
+        names = [n for line in removed if (n := defined_name(line))]
         if names:
             info.removed_defs.extend(names)
         elif path and not replaced:  # when "+" lines follow, they mark the change themselves
@@ -257,6 +288,54 @@ def risk_for(graph: CallGraph, idx: RepoIndex, node: Node, tests_reaching: set[i
     return {"level": level, "reasons": reasons, "callers": len(real), "tested": not untested}
 
 
+# ------------------------------------------------------------------ removed but still called
+def still_called(idx: RepoIndex, graph: CallGraph, removed: list[str], limit: int = 10) -> list[dict]:
+    """A function deleted in this change that is NOT defined anywhere in the new code, yet the new code still
+    calls it: a likely break. Text search of the indexed (post-change) files; generic names are skipped."""
+    defined = {n.name.split(".")[-1] for n in graph.nodes if n.kind != "module"}
+    root = idx.folder / "files"
+    out = []
+    for full in dict.fromkeys(removed):  # keep order, drop duplicates
+        name = full.split(".")[-1]
+        if len(name) < 4 or name in SKIP_NAMES or name in defined:
+            continue  # too generic to search, or it still exists (moved/renamed in place)
+        call = re.compile(rf"(?<![\w.]){re.escape(name)}\s*\(|\.{re.escape(name)}\s*\(")
+        uses = []
+        for f in sorted(root.rglob("*")):
+            if not f.is_file() or f.suffix.lower() not in (
+                ".py",
+                ".js",
+                ".jsx",
+                ".ts",
+                ".tsx",
+                ".mjs",
+                ".go",
+                ".rs",
+                ".java",
+                ".kt",
+                ".rb",
+                ".php",
+                ".cs",
+                ".swift",
+                ".c",
+                ".cc",
+                ".cpp",
+                ".h",
+            ):
+                continue
+            rel = str(f.relative_to(root))
+            for ln, text in enumerate(f.read_text(errors="replace").splitlines(), 1):
+                if call.search(text) and not defined_name(text) and not text.lstrip().startswith(("#", "//", "*")):
+                    uses.append({"path": rel, "line": ln, "url": blob_url(idx.meta, rel, ln, ln)})
+                    if len(uses) >= limit:
+                        break
+            if len(uses) >= limit:
+                break
+        if uses:
+            out.append({"name": full, "uses": uses})
+    return out
+
+
 # ------------------------------------------------------------------ the whole analysis
 def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
     graph = callgraph.get_graph(idx)
@@ -302,6 +381,7 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
         "not_analysed": unanalysed,
         "deleted_files": info.deleted_files,
         "removed_definitions": info.removed_defs,
+        "removed_still_called": still_called(idx, graph, info.removed_defs),
         "review": None,
         "notice": None,
     }
@@ -341,6 +421,9 @@ def _facts_for_ai(result: dict) -> str:
     parts.append("TESTS TO RUN:\n" + ("\n".join(f"- {t['id']}" for t in result["tests"][:20]) or "- none found"))
     if result["deleted_files"]:
         parts.append("DELETED FILES: " + ", ".join(result["deleted_files"][:10]))
+    for r in result.get("removed_still_called", []):
+        where = ", ".join(f"{u['path']}:{u['line']}" for u in r["uses"][:5])
+        parts.append(f"LIKELY BROKEN: `{r['name']}` was removed but is still called at {where}")
     if result["removed_definitions"]:
         parts.append(
             "REMOVED FUNCTIONS/CLASSES (check nothing still uses them): "
@@ -377,14 +460,16 @@ class PullRequest:
     head_sha: str
     state: str
     diff: str
+    no_patch: list[str] = field(default_factory=list)  # files GitHub sent without a diff (binary or too large)
 
     @property
     def index_url(self) -> str:
         return f"https://github.com/{self.owner}/{self.repo}/tree/{self.head_sha}"
 
 
-_pr_cache: dict[str, tuple[float, PullRequest]] = {}
+_pr_cache: OrderedDict[str, tuple[float, PullRequest]] = OrderedDict()  # least recently used first
 PR_CACHE_SECONDS = 600
+PR_CACHE_MAX = 64
 
 
 def fetch_pr(url: str) -> PullRequest:
@@ -394,6 +479,7 @@ def fetch_pr(url: str) -> PullRequest:
     owner, repo, number = m.group(1), m.group(2), int(m.group(3))
     key = f"{owner}/{repo}#{number}".lower()
     if key in _pr_cache and time.time() - _pr_cache[key][0] < PR_CACHE_SECONDS:
+        _pr_cache.move_to_end(key)
         return _pr_cache[key][1]
     base = f"https://api.github.com/repos/{owner}/{repo}/pulls/{number}"
     with httpx.Client(timeout=60, follow_redirects=True) as client:
@@ -407,6 +493,7 @@ def fetch_pr(url: str) -> PullRequest:
         if pr.get("changed_files", 0) > MAX_PR_FILES:
             raise FetchError(f"This pull request changes {pr['changed_files']} files; the limit is {MAX_PR_FILES}.")
         chunks: list[str] = []
+        no_patch: list[str] = []
         page = 1
         while True:
             fr = client.get(f"{base}/files", params={"per_page": 100, "page": page}, headers=_headers())
@@ -416,13 +503,18 @@ def fetch_pr(url: str) -> PullRequest:
                 name, old = f["filename"], f.get("previous_filename") or f["filename"]
                 if f["status"] == "removed":
                     chunks.append(f"diff --git a/{old} b/{name}\n--- a/{old}\n+++ /dev/null\n")
-                elif f.get("patch"):  # absent for binary or very large files
+                elif f.get("patch"):
                     chunks.append(f"diff --git a/{old} b/{name}\n--- a/{old}\n+++ b/{name}\n{f['patch']}\n")
+                else:  # GitHub omits the patch for binary or very large files: say so instead of skipping silently
+                    no_patch.append(name)
             if len(files) < 100:
                 break
             page += 1
-    result = PullRequest(owner, repo, number, pr["title"], pr["head"]["sha"], pr["state"], "".join(chunks))
+    result = PullRequest(owner, repo, number, pr["title"], pr["head"]["sha"], pr["state"], "".join(chunks), no_patch)
     _pr_cache[key] = (time.time(), result)
+    _pr_cache.move_to_end(key)
+    while len(_pr_cache) > PR_CACHE_MAX:
+        _pr_cache.popitem(last=False)
     return result
 
 
@@ -455,6 +547,9 @@ def format_text(result: dict) -> str:
     out += [f"- {t['id']}" + ("  (changed in this diff)" if t["direct"] else "") for t in result["tests"][:30]] or [
         "- none found by the call graph"
     ]
+    for r in result.get("removed_still_called", []):
+        where = ", ".join(f"{u['path']}:{u['line']}" for u in r["uses"][:5])
+        out.append(f"\nLIKELY BROKEN: `{r['name']}` was removed but is still called at {where}")
     if result["removed_definitions"]:
         out.append("\nREMOVED (check nothing still uses them): " + ", ".join(result["removed_definitions"][:15]))
     if result["deleted_files"]:
@@ -463,6 +558,8 @@ def format_text(result: dict) -> str:
         out.append("Only top-level code changed in: " + ", ".join(result["module_level_only"][:10]))
     if result["not_analysed"]:
         out.append("Not analysed (no call graph for these): " + ", ".join(result["not_analysed"][:10]))
+    if result.get("no_patch"):
+        out.append("GitHub sent no diff for (binary or too large): " + ", ".join(result["no_patch"][:10]))
     out.append("\nStatic, name-based analysis: calls through callbacks or dynamic dispatch may be missing.")
     if result.get("review"):
         out.append("\nREVIEW\n" + result["review"])

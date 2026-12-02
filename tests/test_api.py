@@ -205,3 +205,41 @@ def test_impact_for_a_pr_starts_indexing_then_answers(client, monkeypatch):
     r = client.post("/api/impact", json={"pr_url": "https://github.com/o/demo/pull/5", "review": False})
     assert r.status_code == 200 and r.json()["pr"]["title"] == "Fix hash"
     assert [c["name"] for c in r.json()["changed"]] == ["get_password_hash"]
+
+
+# ---- every search path goes through retrieval.retrieve (so settings apply everywhere) ----
+def test_ask_search_and_mcp_use_the_shared_pipeline(client, monkeypatch):
+    import amc.mcp_server as mcp_server
+    from amc import retrieval
+
+    calls = []
+    real = retrieval.retrieve
+
+    def spy(idx, question, k=8, **kw):
+        calls.append(question)
+        return real(idx, question, k=k, **kw)
+
+    monkeypatch.setattr(api, "retrieve", spy)
+    monkeypatch.setattr(mcp_server, "retrieve", spy)
+    monkeypatch.setattr(mcp_server, "registry", api.registry)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: "ok")
+    client.post("/api/ask", json={"repo": "o/demo", "question": "how are passwords hashed"})
+    client.post("/api/search", json={"repo": "o/demo", "query": "hash"})
+    client.post("/api/search", json={"repo": "o/demo", "query": "hash", "mode": "dense"})  # diagnostic: direct
+    mcp_server.search_code("o/demo", "verify a password")
+    assert calls == ["how are passwords hashed", "hash", "verify a password"]
+
+
+def test_rerank_setting_now_changes_live_answers(client, monkeypatch):
+    from amc import rerank
+    from amc.config import settings
+
+    class Reverse:
+        def rerank(self, q, docs):
+            return list(range(len(docs)))  # puts the last candidate first
+
+    monkeypatch.setattr(rerank, "get_model", lambda name: Reverse())
+    plain = client.post("/api/search", json={"repo": "o/demo", "query": "password", "k": 3}).json()["results"]
+    monkeypatch.setattr(settings, "rerank_model", "fake-reranker")
+    reranked = client.post("/api/search", json={"repo": "o/demo", "query": "password", "k": 3}).json()["results"]
+    assert [r["name"] for r in plain] != [r["name"] for r in reranked]

@@ -67,11 +67,12 @@ def rewrite(question: str, allow_llm: bool = True) -> tuple[str, float]:
         return hit["text"], hit["ms"]
     if not allow_llm:
         return "", 0.0
+    info: dict = {}
     try:
-        text = llm.chat([{"role": "user", "content": PROMPT.format(q=question[:500])}], max_tokens=80)
+        text = llm.chat([{"role": "user", "content": PROMPT.format(q=question[:500])}], max_tokens=80, info=info)
     except llm.LLMUnavailable:
         return "", 0.0
-    ms = llm.last_call_ms  # the API call only: batch scripts may also wait for their token budget first
+    ms = info.get("ms", 0.0)  # the API call only: batch scripts may also wait for their token budget first
     text = " ".join(text.replace(",", " ").replace("`", " ").split())[:300]
     with _lock:
         _mem[_key(question)] = {"text": text, "ms": round(ms)}

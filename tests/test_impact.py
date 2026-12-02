@@ -302,4 +302,130 @@ def test_fetch_pr_builds_a_diff_from_github_files(monkeypatch):
     assert got.head_sha == "deadbeef" and got.index_url == "https://github.com/o/r/tree/deadbeef"
     parsed = impact.parse_diff(got.diff)
     assert parsed.changed == {"app/security.py": {2}} and parsed.deleted_files == ["gone.py"]
+    assert got.no_patch == ["img.png"]  # reported, not silently skipped
     json.dumps(parsed.changed, default=list)  # serialisable for the API
+
+
+def test_pr_cache_is_bounded_and_keeps_recent_entries(monkeypatch):
+    impact._pr_cache.clear()
+    monkeypatch.setattr(impact, "PR_CACHE_MAX", 3)
+    fetched = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, data):
+            self._d = data
+
+        def json(self):
+            return self._d
+
+        def raise_for_status(self):
+            pass
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def get(self, url, **k):
+            if url.endswith("/files"):
+                return Resp([])
+            fetched.append(url)
+            return Resp({"title": "t", "head": {"sha": "s"}, "state": "open", "changed_files": 0})
+
+    monkeypatch.setattr(impact.httpx, "Client", FakeClient)
+    for n in (1, 2, 3):
+        impact.fetch_pr(f"https://github.com/o/r/pull/{n}")
+    impact.fetch_pr("https://github.com/o/r/pull/1")  # cached: no new request, and now the most recent
+    impact.fetch_pr("https://github.com/o/r/pull/4")  # over the limit: the least recently used (#2) goes
+    assert len(fetched) == 4
+    assert list(impact._pr_cache) == ["o/r#3", "o/r#1", "o/r#4"]
+
+
+@pytest.mark.parametrize(
+    "line,name",
+    [
+        ("def load(self, x):", "load"),
+        ("async def fetch():", "fetch"),
+        ("class Signer:", "Signer"),
+        ("export default function App() {", "App"),
+        ("export const useAuth = () => {", "useAuth"),
+        ("const handler = async (req, res) => {", "handler"),
+        ("let parse = s => s.trim()", "parse"),
+        ("res.json = function json(obj) {", "res.json"),
+        ("exports.render = function (view) {", "render"),
+        ("func (mx *Mux) Handle(pattern string, h http.Handler) {", "Handle"),
+        ("func NewMux() *Mux {", "NewMux"),
+        ("pub fn decode(input: &str) -> Result<()> {", "decode"),
+        ("fun greet(name: String): String {", "greet"),
+        ("    public static String format(String s, int n) {", "format"),
+        ("  private async Task<int> LoadAsync(", "LoadAsync"),
+    ],
+)
+def test_defined_name_across_languages(line, name):
+    assert impact.defined_name(line) == name
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "x = compute(1)",
+        "return foo(bar)",
+        "    public int count;",
+        "const LIMIT = 5",
+        "if (a) { run() }",
+        "# def not_code():",
+    ],
+)
+def test_defined_name_ignores_ordinary_lines(line):
+    assert impact.defined_name(line) is None
+
+
+def test_removed_function_still_called_is_flagged(tmp_path, monkeypatch):
+    monkeypatch.setattr(index_mod, "embed", lambda texts, query=False: np.ones((len(texts), 4), dtype="float32") / 2)
+    after = {  # the code AFTER the change: legacy_hash and moved_helper were deleted from app/old.py
+        "app/old.py": "def keep_me():\n    return 1\n",
+        "app/user.py": "from app.old import legacy_hash\n\n\ndef save(p):\n    return legacy_hash(p)  # still called!\n",
+        "app/new.py": "def moved_helper():\n    return 2\n",  # moved here, so not broken
+        "app/notes.py": "# legacy_hash( used to live in old.py\n",
+    }
+    folder = tmp_path / "o__r__abc"
+    for p, text in after.items():
+        (folder / "files" / p).parent.mkdir(parents=True, exist_ok=True)
+        (folder / "files" / p).write_text(text)
+    idx = RepoIndex.build(
+        folder,
+        [c for p, s in after.items() for c in chunk_file(p, s)],
+        {"id": "o__r__abc", "slug": "o/r", "sha": "abc"},
+    )
+    diff = "\n".join(
+        [
+            "diff --git a/app/old.py b/app/old.py",
+            "--- a/app/old.py",
+            "+++ b/app/old.py",
+            "@@ -1,8 +1,2 @@",
+            " def keep_me():",
+            "     return 1",
+            "-",
+            "-",
+            "-def legacy_hash(p):",
+            "-    return p",
+            "-def moved_helper():",
+            "-    return 2",
+            "",
+        ]
+    )
+    out = impact.analyse(idx, diff)
+    assert out["removed_definitions"] == ["legacy_hash", "moved_helper"]
+    broken = out["removed_still_called"]
+    assert [b["name"] for b in broken] == ["legacy_hash"]  # moved_helper still exists, so it isn't flagged
+    assert [(u["path"], u["line"]) for u in broken[0]["uses"]] == [
+        ("app/user.py", 5)
+    ]  # not the import, not the comment
+    assert "LIKELY BROKEN: `legacy_hash`" in impact.format_text(out)

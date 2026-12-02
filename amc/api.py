@@ -13,6 +13,7 @@ from . import callgraph, impact, llm, overview
 from .config import settings
 from .fetch import FetchError, RepoRef
 from .registry import Registry, blob_url, repo_id
+from .retrieval import retrieve
 
 app = FastAPI(title="Ask My Codebase")
 registry = Registry()
@@ -172,20 +173,27 @@ def change_impact(body: ImpactReq, request: Request):
     result["repo"] = {"id": idx.meta["id"], "slug": idx.meta["slug"], "sha": idx.meta["sha"]}
     if pr:
         result["pr"] = {"title": pr.title, "number": pr.number, "state": pr.state, "head_sha": pr.head_sha}
+        result["no_patch"] = pr.no_patch
     return result
 
 
 @app.post("/api/search")
 def search(body: SearchReq):
     idx = _index_for(body.repo)
-    hits = idx.search(body.query, k=body.k, mode=body.mode)
+    # The default (hybrid) goes through the same pipeline as answers, so REWRITE_QUERIES / RERANK_MODEL apply;
+    # `dense` and `keyword` are diagnostic modes that query one side of the index directly.
+    hits = (
+        retrieve(idx, body.query, k=body.k).hits
+        if body.mode == "hybrid"
+        else idx.search(body.query, k=body.k, mode=body.mode)
+    )
     return {"repo": idx.meta, "results": llm.sources(hits, idx.meta)}
 
 
 def _prepare(body: AskReq):
     """Search + call graph for a question: everything except the AI's written answer."""
     idx = _index_for(body.repo)
-    hits = idx.search(body.question, k=body.k)
+    hits = retrieve(idx, body.question, k=body.k).hits
     graph = callgraph.get_graph(idx)
     details = [callgraph.describe(graph, n, idx.meta, blob_url) for n in callgraph.symbols_in(graph, body.question)]
     facts = "\n\n".join(callgraph.facts_text(d) for d in details)

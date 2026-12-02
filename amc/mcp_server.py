@@ -11,6 +11,7 @@ from mcp.server.mcpserver import MCPServer
 from . import callgraph, impact, overview
 from .fetch import FetchError
 from .registry import Registry, blob_url
+from .retrieval import retrieve
 
 mcp = MCPServer(
     "ask-my-codebase", instructions="Search public GitHub repos: index_repo first, then search_code and get_file."
@@ -110,7 +111,7 @@ def search_code(repo: str, query: str, k: int = 8, path_prefix: str | None = Non
     """Find the code most relevant to a plain-English question or an identifier.
     `repo` can be 'owner/name' or a GitHub URL. Optional `path_prefix` limits results to a folder."""
     idx = registry.get(_rid(repo))
-    hits = idx.search(query, k=max(1, min(k, 20)), path_prefix=path_prefix)
+    hits = retrieve(idx, query, k=max(1, min(k, 20)), path_prefix=path_prefix).hits
     if not hits:
         return "No matches."
     out = []

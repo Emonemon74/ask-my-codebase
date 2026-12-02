@@ -32,6 +32,7 @@ def retrieve(
     rerank_top: int | None = None,
     rerank_fuse: bool | None = None,
     allow_llm: bool = True,
+    path_prefix: str | None = None,
 ) -> Retrieval:
     """Pass `rewrite`, `rerank_model`, `rerank_top` to override the settings (the evaluation does)."""
     rewrite = settings.rewrite_queries if rewrite is None else rewrite
@@ -42,7 +43,7 @@ def retrieve(
     pool = max(k, POOL if (rewrite or rerank_model) else k)
 
     t = time.perf_counter()
-    hits = idx.search(question, k=pool)
+    hits = idx.search(question, k=pool, path_prefix=path_prefix)
     ms["search"] = (time.perf_counter() - t) * 1000
 
     rewritten = ""
@@ -51,7 +52,7 @@ def retrieve(
         ms["rewrite"] = rewrite_ms  # includes the AI call (stored with the cached entry)
         if rewritten:
             t = time.perf_counter()
-            more = idx.search(rewritten, k=pool)
+            more = idx.search(rewritten, k=pool, path_prefix=path_prefix)
             ms["search"] += (time.perf_counter() - t) * 1000
             hits = _fuse([hits, more], pool)
 

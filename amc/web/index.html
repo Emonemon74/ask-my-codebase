@@ -246,9 +246,13 @@ function renderImpact(o) {
     h += `<button class="chip copybtn" id="copyTests">Copy</button><pre><code id="testCmd">${esc(cmd)}</code></pre>`;
   } else h += `<p class="row-sub">No tests reach these changes through the call graph.</p>`;
   const notes = [];
+  for (const r of (o.removed_still_called || [])) {
+    h += `<p class="notice"><strong>Likely broken:</strong> <code>${esc(r.name)}</code> was removed but is still called at ${r.uses.slice(0, 5).map(u => `<a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.path)}:${u.line}</a>`).join(', ')}</p>`;
+  }
   if (o.removed_definitions.length) notes.push(`Removed (check nothing still uses them): ${o.removed_definitions.map(esc).join(', ')}`);
   if (o.deleted_files.length) notes.push(`Deleted files: ${o.deleted_files.map(esc).join(', ')}`);
   if (o.module_level_only.length) notes.push(`Only top-level code changed in: ${o.module_level_only.map(esc).join(', ')}`);
+  if ((o.no_patch || []).length) notes.push(`GitHub sent no diff for (binary or too large): ${o.no_patch.slice(0, 8).map(esc).join(', ')}`);
   if (o.not_analysed.length) notes.push(`Not analysed (docs, config…): ${o.not_analysed.slice(0, 8).map(esc).join(', ')}`);
   notes.push('Static, name-based analysis: calls through callbacks or dynamic dispatch can be missing.');
   h += `<p class="row-sub" style="margin-top:12px">${notes.join('<br>')}</p>`;

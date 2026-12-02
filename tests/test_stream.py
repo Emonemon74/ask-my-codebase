@@ -158,3 +158,28 @@ def test_streaming_falls_back_and_reports_the_model(models, monkeypatch):
     info = {}
     assert "".join(llm.stream_chat([{"role": "user", "content": "q"}], info=info)) == "hi"
     assert info["model"] == "small" and calls == ["big", "mid", "small"]
+
+
+def test_info_is_per_call_and_the_client_is_reused(models, monkeypatch):
+    import threading
+
+    made = []
+
+    class SlowFirst:
+        def __init__(self, **kw):
+            made.append(1)
+            self.chat = SimpleNamespace(completions=self)
+
+        def create(self, model, messages, **kw):
+            if messages[0]["content"] == "slow":
+                threading.Event().wait(0.05)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=messages[0]["content"]))])
+
+    monkeypatch.setattr(llm, "OpenAI", SlowFirst)
+    infos = [{}, {}]
+    t = threading.Thread(target=lambda: llm.chat([{"role": "user", "content": "slow"}], info=infos[0]))
+    t.start()
+    llm.chat([{"role": "user", "content": "fast"}], info=infos[1])
+    t.join()
+    assert infos[0]["ms"] >= 50 > infos[1]["ms"]  # each caller sees its own timing, not the other's
+    assert len(made) == 1  # one client for both calls
