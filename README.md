@@ -133,6 +133,21 @@ uv run uvicorn amc.api:app --port 8020     # API
 cd web && npm install && npm run dev        # http://localhost:3010
 ```
 
+## Accounts, history and share links
+
+Optional **Sign in with GitHub** (OAuth, `read:user` only; the GitHub token isn't stored). Signed-in users get
+their conversations and PR reviews saved (resume a conversation from its URL), a **My history** page, and
+read-only **share links** that can be turned off again. Without login configured, everything else works the same.
+
+- Data: SQLAlchemy 2 models + **Alembic migrations** (run automatically at API start), SQLite by default,
+  **Postgres** via `docker compose up -d db`. The same tests run on both; CI runs them on Postgres.
+- Security: OAuth `state` checked against a signed cookie (login CSRF), redirects after login only to same-site
+  paths (no open redirect), signed httpOnly `SameSite=Lax` session cookies, every history query scoped to its
+  owner (another user's id → 404), share links are 128-bit random tokens.
+
+Set up: create an OAuth app at <https://github.com/settings/developers> with callback
+`http://localhost:3010/api/auth/github/callback`, then put `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `.env`.
+
 ## Run it
 
 ```bash

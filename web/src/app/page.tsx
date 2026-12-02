@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { IndexRepoForm } from "@/components/IndexRepoForm";
+import { LoginNotice } from "@/components/LoginNotice";
 import { RepoList } from "@/components/RepoList";
 
 export default function Home() {
   return (
     <div className="space-y-10">
+      <LoginNotice />
       <section className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Understand any codebase in minutes.</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">

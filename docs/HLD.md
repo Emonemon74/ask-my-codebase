@@ -26,7 +26,7 @@ Generic chat-with-code tools answer (1) loosely and can't answer (2) or (3) with
 **Non-goals (for now)**
 - Private repositories and local folders (**planned**: Phase 1 of the roadmap).
 - Runtime/dynamic analysis (dynamic dispatch, reflection, callbacks in dicts are not followed).
-- Multi-user accounts, auth, or horizontal scaling.
+- Horizontal scaling (accounts and saved history now exist: Sign in with GitHub + Postgres).
 
 ## 3. Users and interfaces
 

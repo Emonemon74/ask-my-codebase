@@ -64,15 +64,21 @@ export async function* sseEvents(res: Response): AsyncGenerator<{ event: string;
 }
 
 export type StreamHandlers = {
-  onMeta: (m: { sources: Source[]; graph: GraphDetail[]; search_ms: number }) => void;
+  onMeta: (m: { sources: Source[]; graph: GraphDetail[]; search_ms: number; conversation_id: string | null }) => void;
   onToken: (t: string) => void;
-  onDone: (d: { answer: string; first_token_ms: number | null; total_ms: number; model?: string | null }) => void;
+  onDone: (d: {
+    answer: string;
+    first_token_ms: number | null;
+    total_ms: number;
+    model?: string | null;
+    conversation_id?: string | null;
+  }) => void;
   onError: (e: { notice: string; partial?: boolean }) => void;
 };
 
 /** Ask a question; the answer streams in word by word. */
 export async function askStream(
-  body: { repo: string; question: string; history: ChatTurn[] },
+  body: { repo: string; question: string; history: ChatTurn[]; conversation_id?: string | null },
   h: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -100,3 +106,11 @@ export function shortPath(p: string, keep = 2): string {
   const parts = p.split("/");
   return parts.length > keep ? "…/" + parts.slice(-keep).join("/") : p;
 }
+
+export const timeAgo = (iso: string): string => {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(iso).toLocaleDateString();
+};

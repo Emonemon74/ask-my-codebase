@@ -1,0 +1,22 @@
+# Local services. `docker compose up -d db` starts Postgres for the API:
+#   DATABASE_URL=postgresql+psycopg://amc:amc@127.0.0.1:5434/amc
+# (5434 because other local projects use 5432/5433.)
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: amc
+      POSTGRES_PASSWORD: amc
+      POSTGRES_DB: amc
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U amc -d amc"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

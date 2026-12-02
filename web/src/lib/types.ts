@@ -97,8 +97,52 @@ export type ImpactResult = {
   notice: string | null;
   repo?: { id: string; slug: string; sha: string };
   pr?: { title: string; number: number; state: string; head_sha: string };
+  review_id?: string; // set when a signed-in user's review was saved
 };
 
 export type ImpactPending = { status: "indexing"; job: Job; repo_id: string };
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
+
+export type User = { id: number; login: string; name: string | null; avatar_url: string | null };
+export type Me = { user: User | null; login_enabled: boolean };
+
+export type SavedMessage = {
+  question: string;
+  answer: string;
+  sources: Source[];
+  graph: GraphDetail[];
+  model: string | null;
+  first_token_ms: number | null;
+  total_ms: number | null;
+  created_at: string;
+};
+
+export type ConversationSummary = {
+  id: string;
+  repo_id: string;
+  repo_slug: string;
+  title: string;
+  shared: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Conversation = ConversationSummary & { share_token: string | null; messages: SavedMessage[] };
+export type SharedConversation = Omit<ConversationSummary, "shared"> & { owner: string | null; messages: SavedMessage[] };
+
+export type ReviewSummary = {
+  id: string;
+  pr_url: string;
+  repo_id: string;
+  title: string;
+  shared: boolean;
+  created_at: string;
+  changed: number;
+  affected: number;
+  tests: number;
+  likely_broken: number;
+};
+
+export type SavedReview = ReviewSummary & { share_token: string | null; result: ImpactResult };
+export type SharedReview = Omit<ReviewSummary, "shared"> & { owner: string | null; result: ImpactResult };

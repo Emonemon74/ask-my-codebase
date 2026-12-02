@@ -24,6 +24,22 @@ class Settings(BaseSettings):
     # Groq's free tier allows 8,000 tokens/minute; firing faster only buys rate-limit errors and back-offs.
     llm_tokens_per_minute: int = 0
 
+    # Database: SQLite file by default (zero setup); docker-compose.yml runs Postgres:
+    # DATABASE_URL=postgresql+psycopg://amc:amc@127.0.0.1:5434/amc
+    database_url: str = ""
+
+    # Sign in with GitHub (an OAuth app: github.com/settings/developers). Login is optional; without these the site
+    # works as before and just has no saved history.
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    # Where browsers reach the web app; the OAuth callback is PUBLIC_URL + /api/auth/github/callback.
+    public_url: str = "http://localhost:3010"
+    # Signs session cookies. Set it in production; locally a random one is created in data/secret.key.
+    secret_key: str = ""
+    session_days: int = 30
+    cookie_secure: bool = False  # True when served over HTTPS
+    auto_migrate: bool = True  # run database migrations when the API starts
+
     # Optional: raises GitHub's API limit from 60 to 5000 requests/hour.
     github_token: str = ""
 

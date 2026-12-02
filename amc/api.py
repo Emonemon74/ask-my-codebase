@@ -3,19 +3,32 @@
 import json
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import callgraph, impact, llm, overview
+from . import auth, callgraph, db, history, impact, llm, overview
+from .auth import current_user
 from .config import settings
+from .db import User
 from .fetch import FetchError, RepoRef
 from .registry import Registry, blob_url, repo_id
 from .retrieval import retrieve
 
-app = FastAPI(title="Ask My Codebase")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.auto_migrate:
+        db.migrate()  # create/upgrade the history tables (SQLite by default, Postgres with DATABASE_URL)
+    yield
+
+
+app = FastAPI(title="Ask My Codebase", lifespan=lifespan)
+app.include_router(auth.router)
+app.include_router(history.router)
 registry = Registry()
 WEB = Path(__file__).parent / "web"
 
@@ -57,6 +70,7 @@ class AskReq(BaseModel):
     question: str = Field(min_length=2, max_length=1000)
     k: int = Field(8, ge=1, le=20)
     history: list[dict] = Field(default_factory=list, max_length=12)
+    conversation_id: str | None = Field(None, max_length=40)  # signed-in users: append to this saved conversation
 
 
 class ImpactReq(BaseModel):
@@ -153,7 +167,7 @@ def symbol(rid: str, name: str = Query(min_length=1, max_length=200), path: str 
 
 
 @app.post("/api/impact")
-def change_impact(body: ImpactReq, request: Request):
+def change_impact(body: ImpactReq, request: Request, user: User | None = Depends(current_user)):
     """What does a change break, and which tests should run? Give a GitHub `pr_url`, or a unified `diff`
     plus the `repo` (indexed at the commit AFTER the change). A PR whose commit isn't indexed yet starts
     indexing and answers 202; poll /api/repos/{id}/status, then call again."""
@@ -184,6 +198,10 @@ def change_impact(body: ImpactReq, request: Request):
     if pr:
         result["pr"] = {"title": pr.title, "number": pr.number, "state": pr.state, "head_sha": pr.head_sha}
         result["no_patch"] = pr.no_patch
+    if user is not None:  # signed in: keep it in their history
+        with history.session_scope() as s:
+            title = pr.title if pr else "Pasted diff"
+            result["review_id"] = history.save_review(s, user.id, body.pr_url or "", idx.meta["id"], title, result)
     return result
 
 
@@ -230,21 +248,29 @@ def _sse(event: str, data) -> str:
 
 
 @app.post("/api/ask/stream")
-def ask_stream(body: AskReq, request: Request):
+def ask_stream(body: AskReq, request: Request, user: User | None = Depends(current_user)):
     """Same as /api/ask, but as Server-Sent Events: `meta` (sources + call graph) right away,
     then `token` pieces as the AI writes, then `done` with the full answer and timings."""
     limit(request, "ask")
     t0 = time.perf_counter()
     idx, hits, details, msgs = _prepare(body)
+    sources = llm.sources(hits, idx.meta)
+    conversation_id = None
+    if user is not None:  # signed in: the turn is saved to a conversation (created on the first question)
+        with history.session_scope() as s:
+            conversation_id = history.start_conversation(
+                s, user.id, body.conversation_id, idx.meta["id"], idx.meta["slug"], body.question
+            )
 
     def events():
         yield _sse(
             "meta",
             {
                 "repo": idx.meta,
-                "sources": llm.sources(hits, idx.meta),
+                "sources": sources,
                 "graph": details,
                 "search_ms": round((time.perf_counter() - t0) * 1000),
+                "conversation_id": conversation_id,
             },
         )
         parts, first, info = [], None, {}
@@ -260,15 +286,16 @@ def ask_stream(body: AskReq, request: Request):
         except llm.LLMInterrupted as e:
             yield _sse("error", {"notice": str(e), "partial": True})
         end = time.perf_counter()
-        yield _sse(
-            "done",
-            {
-                "answer": llm.fix_citations("".join(parts)),
-                "first_token_ms": round((first - t0) * 1000) if first else None,
-                "total_ms": round((end - t0) * 1000),
-                "model": info.get("model"),
-            },
-        )
+        answer = llm.fix_citations("".join(parts))
+        timing = {
+            "first_token_ms": round((first - t0) * 1000) if first else None,
+            "total_ms": round((end - t0) * 1000),
+            "model": info.get("model"),
+        }
+        if conversation_id and answer:
+            with history.session_scope() as s:  # own session: the request's has closed by now
+                history.save_turn(s, conversation_id, body.question, answer, sources, details, **timing)
+        yield _sse("done", {"answer": answer, **timing, "conversation_id": conversation_id})
 
     return StreamingResponse(
         events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}

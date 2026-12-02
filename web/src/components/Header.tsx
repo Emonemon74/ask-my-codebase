@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UserMenu } from "./UserMenu";
 
 export function Header() {
   return (
@@ -24,6 +25,7 @@ export function Header() {
         >
           GitHub ↗
         </a>
+        <UserMenu />
       </nav>
     </header>
   );

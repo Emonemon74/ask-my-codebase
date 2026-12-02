@@ -2,7 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { ImpactReport } from "@/components/ImpactReport";
+import { ShareButton } from "@/components/ShareButton";
 import { Button, Notice, Spinner, TextInput } from "@/components/ui";
 import { apiWithStatus } from "@/lib/api";
 import type { ImpactPending, ImpactResult } from "@/lib/types";
@@ -90,6 +92,14 @@ function Review() {
       </section>
       {status && <Spinner label={status} />}
       {err && <Notice tone="danger">{err}</Notice>}
+      {result?.review_id && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted">
+            Saved to <Link href="/history" className="text-accent hover:underline">your history</Link>.
+          </span>
+          <ShareButton kind="reviews" id={result.review_id} />
+        </div>
+      )}
       {result && <ImpactReport r={result} />}
     </div>
   );

@@ -1,38 +1,50 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { askStream } from "@/lib/api";
-import type { ChatTurn, GraphDetail, Source } from "@/lib/types";
-import { CallGraph, GraphSummary } from "./CallGraph";
-import { Markdown } from "./Markdown";
-import { Sources } from "./Sources";
-import { Button, Notice, Spinner, TextInput } from "./ui";
-
-type Msg = {
-  question: string;
-  answer: string;
-  sources: Source[];
-  graph: GraphDetail[];
-  notice: string;
-  phase: "searching" | "writing" | "done";
-  firstMs?: number | null;
-  totalMs?: number;
-  model?: string | null;
-};
+import type { ChatTurn, SavedMessage } from "@/lib/types";
+import { MessageView, type MessageData } from "./MessageView";
+import { Button, TextInput } from "./ui";
 
 export type ChatHandle = { ask: (question: string) => void };
 
-/** Streaming Q&A about one repo. The parent can call ref.ask() (the tour's suggested questions do). */
-export function Chat({ repoId, ref }: { repoId: string; ref?: Ref<ChatHandle> }) {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+const fromSaved = (m: SavedMessage): MessageData => ({
+  question: m.question,
+  answer: m.answer,
+  sources: m.sources,
+  graph: m.graph,
+  phase: "done",
+  firstMs: m.first_token_ms,
+  totalMs: m.total_ms,
+  model: m.model,
+});
+
+/**
+ * Streaming Q&A about one repo. For signed-in users the API saves each turn to a conversation; the first answer
+ * reports its id through onConversation (the page puts it in the URL so a reload resumes it).
+ * The parent can call ref.ask() (the tour's suggested questions do).
+ */
+export function Chat({
+  repoId,
+  ref,
+  initial = [],
+  conversationId,
+  onConversation,
+}: {
+  repoId: string;
+  ref?: Ref<ChatHandle>;
+  initial?: SavedMessage[];
+  conversationId?: string | null;
+  onConversation?: (id: string) => void;
+}) {
+  const [msgs, setMsgs] = useState<MessageData[]>(() => initial.map(fromSaved));
   const [input, setInput] = useState("");
-  const [open, setOpen] = useState<Record<number, Set<number>>>({});
   const busy = msgs.length > 0 && msgs[msgs.length - 1].phase !== "done";
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const convRef = useRef<string | null>(conversationId ?? null);
 
-  const update = (i: number, patch: Partial<Msg> | ((m: Msg) => Partial<Msg>)) =>
+  const update = (i: number, patch: Partial<MessageData> | ((m: MessageData) => Partial<MessageData>)) =>
     setMsgs((all) => all.map((m, k) => (k === i ? { ...m, ...(typeof patch === "function" ? patch(m) : patch) } : m)));
 
   async function ask(question: string) {
@@ -44,15 +56,21 @@ export function Chat({ repoId, ref }: { repoId: string; ref?: Ref<ChatHandle> })
         { role: "assistant" as const, content: m.answer },
       ]);
     const i = msgs.length;
-    setMsgs((all) => [...all, { question, answer: "", sources: [], graph: [], notice: "", phase: "searching" }]);
+    setMsgs((all) => [...all, { question, answer: "", sources: [], graph: [], phase: "searching" }]);
     setInput("");
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
       await askStream(
-        { repo: repoId, question, history: history.slice(-12) },
+        { repo: repoId, question, history: history.slice(-12), conversation_id: convRef.current },
         {
-          onMeta: (m) => update(i, { sources: m.sources, graph: m.graph, phase: "writing" }),
+          onMeta: (m) => {
+            update(i, { sources: m.sources, graph: m.graph, phase: "writing" });
+            if (m.conversation_id && m.conversation_id !== convRef.current) {
+              convRef.current = m.conversation_id;
+              onConversation?.(m.conversation_id);
+            }
+          },
           onToken: (t) => update(i, (m) => ({ answer: m.answer + t })),
           onDone: (d) => update(i, { answer: d.answer, phase: "done", firstMs: d.first_token_ms, totalMs: d.total_ms, model: d.model }),
           onError: (e) => update(i, (m) => ({ notice: e.notice, answer: e.partial ? m.answer : "", phase: e.partial ? m.phase : "done" })),
@@ -72,61 +90,11 @@ export function Chat({ repoId, ref }: { repoId: string; ref?: Ref<ChatHandle> })
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs.length]);
 
-  function cite(i: number, n: number) {
-    setOpen((o) => ({ ...o, [i]: new Set(o[i] ?? []).add(n) }));
-    setTimeout(() => document.getElementById(`a${i}-src-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-  }
-  function toggle(i: number, n: number) {
-    setOpen((o) => {
-      const s = new Set(o[i] ?? []);
-      if (s.has(n)) s.delete(n);
-      else s.add(n);
-      return { ...o, [i]: s };
-    });
-  }
-
   return (
     <div>
       <div className="space-y-8">
         {msgs.map((m, i) => (
-          <article key={i}>
-            <p className="font-semibold">
-              <span className="font-normal text-muted">You: </span>
-              {m.question}
-            </p>
-            <div className="mt-2">
-              {m.phase === "searching" && <Spinner label="Searching the code…" />}
-              {m.phase === "writing" && !m.answer && <Spinner label="Writing the answer…" />}
-              {m.answer && <Markdown text={m.answer} onCite={(n) => cite(i, n)} />}
-              {m.notice && <Notice>{m.notice}</Notice>}
-              {m.phase === "done" && m.firstMs != null && (
-                <p className="mt-1 text-xs text-muted">
-                  First words in {(m.firstMs / 1000).toFixed(1)} s · full answer in {((m.totalMs ?? 0) / 1000).toFixed(1)} s
-                  {m.model ? ` · ${m.model}` : ""}
-                </p>
-              )}
-            </div>
-            {m.graph.map((g) => (
-              <div key={g.symbol.path + g.symbol.name} className="mt-4 space-y-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h4 className="text-sm font-semibold">
-                    Call graph: <code className="font-mono">{g.symbol.name}</code>
-                  </h4>
-                  <Link
-                    className="text-xs text-accent hover:underline"
-                    href={`/repos/${repoId}/graph?name=${encodeURIComponent(g.symbol.name)}&path=${encodeURIComponent(g.symbol.path)}`}
-                  >
-                    Explore →
-                  </Link>
-                </div>
-                <GraphSummary detail={g} />
-                <CallGraph detail={g} height={320} />
-              </div>
-            ))}
-            {m.sources.length > 0 && (
-              <Sources sources={m.sources} repoId={repoId} anchor={`a${i}-src`} open={open[i] ?? new Set()} onToggle={(n) => toggle(i, n)} />
-            )}
-          </article>
+          <MessageView key={i} m={m} repoId={repoId} anchor={`a${i}-src`} />
         ))}
       </div>
       <div ref={bottomRef} />
