@@ -1,5 +1,7 @@
 # Ask My Codebase
 
+[![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
+
 Paste a public GitHub repo, ask questions about its code in plain English, and get answers that link to the exact file and lines. The same search is available to Claude Code, Cursor and other AI assistants as an **MCP server**.
 
 > *"Where is the logged-in user checked for API requests?"*
@@ -184,6 +186,12 @@ own budget. For real traffic, use a paid key.
 
 Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 -> 5000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
 `MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL` (see `amc/config.py`).
+
+## Design docs
+
+- [`docs/HLD.md`](docs/HLD.md): problem, architecture, main flows, design decisions and trade-offs, security, scaling path
+- [`docs/LLD.md`](docs/LLD.md): every module's data structures and algorithms, API table, concurrency, known issues and their status
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): what's done and what's next, each step with a measurable "done when"
 
 ## Development
 
