@@ -22,6 +22,8 @@ from .retrieval import retrieve
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if settings.secret_key:
+        auth.secret_key()  # a weak SECRET_KEY stops the server here, not at the first login
     if settings.auto_migrate:
         db.migrate()  # create/upgrade the history tables (SQLite by default, Postgres with DATABASE_URL)
     if settings.preload_model:

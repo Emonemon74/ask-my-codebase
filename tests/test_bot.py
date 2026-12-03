@@ -359,3 +359,24 @@ def test_unsigned_webhooks_cannot_create_metric_labels(env):
     assert "attacker-" not in body
     assert 'amc_bot_webhooks_total{event="unverified",status="401"}' in body
     assert metrics.BOT_EVENTS.labels("unverified", "401")._value.get() >= 5
+
+
+def test_only_allowed_owners_are_analysed(env, monkeypatch):
+    monkeypatch.setattr(settings, "bot_allowed_owners", "Someone-Else, another")
+    assert bot.handle_event("pull_request", pr_event()) == (202, {"ignored": "owner not on the beta list"})
+    assert env["gh"].created == []
+    monkeypatch.setattr(settings, "bot_allowed_owners", "someone-else, O")  # case-insensitive
+    assert bot.handle_event("pull_request", pr_event(number=8))[0] == 202 and len(env["gh"].created) == 1
+
+
+def test_daily_limit_per_owner(env, monkeypatch):
+    monkeypatch.setattr(settings, "bot_daily_runs_per_owner", 2)
+    assert "queued" in bot.handle_event("pull_request", pr_event(number=1))[1]
+    assert "queued" in bot.handle_event("pull_request", pr_event(number=2))[1]
+    assert bot.handle_event("pull_request", pr_event(number=3)) == (
+        202,
+        {"ignored": "daily limit reached for this owner"},
+    )
+    # skipped runs don't use up the limit, and a raised limit lets the next PR through
+    monkeypatch.setattr(settings, "bot_daily_runs_per_owner", 3)
+    assert "queued" in bot.handle_event("pull_request", pr_event(number=4))[1]

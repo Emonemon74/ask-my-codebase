@@ -52,7 +52,7 @@ def client(tmp_path, monkeypatch):
             conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
         reset.dispose()
     monkeypatch.setattr(settings, "database_url", url)
-    monkeypatch.setattr(settings, "secret_key", "test-secret")
+    monkeypatch.setattr(settings, "secret_key", "test-secret-" + "x" * 32)
     monkeypatch.setattr(settings, "github_client_id", "cid")
     monkeypatch.setattr(settings, "github_client_secret", "csecret")
     monkeypatch.setattr(settings, "public_url", "http://testserver")
@@ -269,3 +269,22 @@ def test_github_profile_without_an_id_fails_cleanly(client, monkeypatch):
     state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
     r = client.get("/api/auth/github/callback", params={"code": "abc", "state": state}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/?login=failed&reason=github")
+
+
+@pytest.mark.parametrize("bad", ["short", "# signs session cookies, a comment that became the value"])
+def test_weak_secret_key_is_refused(monkeypatch, bad):
+    from amc import auth
+
+    monkeypatch.setattr(settings, "secret_key", bad)
+    with pytest.raises(RuntimeError, match="too weak"):
+        auth.secret_key()
+
+
+def test_server_refuses_to_start_with_a_weak_secret_key(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from amc.api import app
+
+    monkeypatch.setattr(settings, "secret_key", "# signs session cookies")
+    with pytest.raises(RuntimeError, match="too weak"), TestClient(app):
+        pass

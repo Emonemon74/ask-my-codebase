@@ -21,7 +21,7 @@ import traceback
 from collections.abc import Callable
 from urllib.parse import quote
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import githubapp, impact, metrics
@@ -76,10 +76,15 @@ def handle_event(event: str, payload: dict) -> tuple[int, dict]:
         return 400, {"error": "missing installation or head commit"}
 
     repo_full, number = repo.get("full_name", ""), int(pr.get("number", 0))
+    owner = repo_full.split("/", 1)[0].lower()
     with session_scope() as s:
         run = BotRun(installation_id=installation, repo_full=repo_full, pr_number=number, head_sha=head_sha)
         if repo.get("private"):
             run.status, run.detail = "skipped", "private repository (not supported yet)"
+        elif not owner_allowed(owner):
+            run.status, run.detail = "skipped", "owner not on the beta list"
+        elif over_daily_limit(s, owner):
+            run.status, run.detail = "skipped", "daily limit reached for this owner"
         s.add(run)
         try:
             s.commit()
@@ -100,6 +105,26 @@ def handle_event(event: str, payload: dict) -> tuple[int, dict]:
         run_id = run.id
     _start(run_id)
     return 202, {"queued": run_id}
+
+
+def owner_allowed(owner: str) -> bool:
+    allowed = {o.strip().lower() for o in settings.bot_allowed_owners.split(",") if o.strip()}
+    return not allowed or owner.lower() in allowed
+
+
+def over_daily_limit(s, owner: str) -> bool:
+    """True when this owner's repos already used today's analyses (skipped runs don't count)."""
+    if settings.bot_daily_runs_per_owner <= 0:
+        return False
+    start = now().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = s.scalar(
+        select(func.count(BotRun.id)).where(
+            func.lower(BotRun.repo_full).startswith(f"{owner}/", autoescape=True),
+            BotRun.created_at >= start,
+            BotRun.status != "skipped",
+        )
+    )
+    return (used or 0) >= settings.bot_daily_runs_per_owner
 
 
 def _start(run_id: int) -> None:

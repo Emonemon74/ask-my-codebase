@@ -29,14 +29,16 @@ PERMISSIONS = {
 }
 
 
-def manifest(name: str, webhook_url: str, homepage: str, redirect_url: str) -> dict:
+def manifest(name: str, webhook_url: str, homepage: str, redirect_url: str, public: bool = True) -> dict:
     return {
         "name": name,
         "url": homepage,
         "description": "Comments what a pull request could break and which tests to run (call-graph analysis).",
         "hook_attributes": {"url": webhook_url, "active": True},
         "redirect_url": redirect_url,
-        "public": False,  # only installable by the account that created it
+        # public = other people (beta users) can install it; who actually gets analyses is limited on the server
+        # by BOT_ALLOWED_OWNERS and BOT_DAILY_RUNS_PER_OWNER
+        "public": public,
         "default_events": ["pull_request"],
         "default_permissions": PERMISSIONS,
     }
@@ -146,6 +148,7 @@ def main() -> None:
     ap.add_argument("--homepage", default="https://github.com/Emonemon74/ask-my-codebase")
     ap.add_argument("--out", default="data", help="where to save github-app.pem and github-app.env")
     ap.add_argument("--write-env", action="store_true", help="also append the settings to ./.env")
+    ap.add_argument("--private", action="store_true", help="only your own account can install the App")
     ap.add_argument("--port", type=int, default=0, help="local port for the redirect (default: any free one)")
     args = ap.parse_args()
     if not args.webhook_url.startswith("https://"):
@@ -162,7 +165,7 @@ def main() -> None:
         if args.org
         else "https://github.com/settings/apps/new"
     )
-    m = json.dumps(manifest(args.name, args.webhook_url, args.homepage, redirect))
+    m = json.dumps(manifest(args.name, args.webhook_url, args.homepage, redirect, public=not args.private))
     server.RequestHandlerClass = make_handler(state, action, m, Path(args.out), done)
     print(f"Opening http://127.0.0.1:{port}/ … click 'Create GitHub App' on GitHub, then come back here.")
     webbrowser.open(f"http://127.0.0.1:{port}/")
@@ -178,6 +181,8 @@ def main() -> None:
     else:
         print(f"Add the lines from {args.out}/github-app.env to your .env, then restart the API.")
     print(f"Install it: {done['app']['html_url']}/installations/new")
+    if not args.private:
+        print("Beta users install it from that same link. Limit who it works for with BOT_ALLOWED_OWNERS in .env.")
 
 
 if __name__ == "__main__":

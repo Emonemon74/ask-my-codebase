@@ -35,6 +35,9 @@ def login_enabled() -> bool:
 def secret_key() -> str:
     """SECRET_KEY, or (local use) a random key created once in data/secret.key."""
     if settings.secret_key:
+        if len(settings.secret_key) < 32 or settings.secret_key.lstrip().startswith("#"):
+            # e.g. a comment that an env file turned into the value: anyone could guess it and forge logins
+            raise RuntimeError("SECRET_KEY is too weak: use at least 32 random characters (openssl rand -base64 32).")
         return settings.secret_key
     path = settings.data_dir / "secret.key"
     if not path.exists():

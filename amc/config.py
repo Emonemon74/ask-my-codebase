@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""
     bot_review_drafts: bool = False  # also analyse draft PRs
     bot_ai_review: bool = True  # add the AI-written review section (the lists never depend on it)
+    bot_allowed_owners: str = ""  # comma-separated GitHub users/orgs the bot works for; empty = anyone who installs it
+    bot_daily_runs_per_owner: int = 30  # analyses per repo owner per UTC day (protects the LLM quota); 0 = no limit
     bot_index_wait_seconds: int = 1200  # how long a bot job waits if the same commit is being indexed elsewhere
 
     # Optional: raises GitHub's API limit from 60 to 5000 requests/hour.

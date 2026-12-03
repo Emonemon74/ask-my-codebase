@@ -17,7 +17,7 @@ def test_manifest_asks_only_for_what_the_bot_needs():
     )
     assert m["default_events"] == ["pull_request"]
     assert m["default_permissions"] == {"contents": "read", "pull_requests": "write", "metadata": "read"}
-    assert m["public"] is False and m["hook_attributes"] == {
+    assert m["public"] is True and m["hook_attributes"] == {
         "url": "https://amc.example/api/github/webhook",
         "active": True,
     }
@@ -81,3 +81,7 @@ def test_append_env_keeps_existing_values(tmp_path):
     assert bot_setup.append_env(env, new) == ["GITHUB_WEBHOOK_SECRET"]
     assert env.read_text() == "LLM_API_KEY=keep\nGITHUB_APP_ID=already-set\nGITHUB_WEBHOOK_SECRET=s\n"
     assert bot_setup.append_env(env, new) == []  # running it twice adds nothing
+
+
+def test_private_app_option():
+    assert bot_setup.manifest("b", "https://x/h", "https://x", "http://127.0.0.1/cb", public=False)["public"] is False

@@ -58,6 +58,16 @@ In production (`docker-compose.prod.yml`) put the three values in `deploy/.env.p
 
 Optional settings: `BOT_REVIEW_DRAFTS=true` (also analyse drafts), `BOT_AI_REVIEW=false` (lists only).
 
+### Beta users
+
+The App is created **public** (`--private` makes it installable only by you), so beta users install it from
+`https://github.com/apps/<app-name>/installations/new` on their own public repositories. Two settings keep a public
+App from using up the LLM quota:
+
+- `BOT_ALLOWED_OWNERS=you,friend1,friend2`: the bot only analyses repos of these users/orgs (empty = anyone).
+  Others' pull requests are recorded as skipped and get no comment.
+- `BOT_DAILY_RUNS_PER_OWNER=30`: analyses per repo owner per UTC day (0 = unlimited).
+
 ## Watching it
 
 - `/bot` on the website lists recent runs (public repos only) and whether the App is configured.
@@ -67,11 +77,11 @@ Optional settings: `BOT_REVIEW_DRAFTS=true` (also analyse drafts), `BOT_AI_REVIE
 
 ## Verified
 
-- 18 tests with GitHub faked: signatures (missing, wrong secret, tampered body), ignored events, drafts, private repos,
+- 20 tests with GitHub faked: beta allowlist and daily limit, signatures (missing, wrong secret, tampered body), ignored events, drafts, private repos,
   the analysing → result comment flow, installation token used and reset, redelivery, one comment across pushes,
   superseded commits, failure + retry, AI-text sanitising, untrusted paths in code spans, App JWT claims, token
   caching/refresh, the Redis-worker path, and metric labels.
-- 5 tests for the one-click setup: requested permissions, the manifest form, forged state refused, credentials saved
+- 6 tests for the one-click setup: requested permissions, public/private App, the manifest form, forged state refused, credentials saved
   with owner-only permissions and never shown.
 - A real run on `pallets/itsdangerous#378` (real PR data, real indexing, real AI review; the comment printed instead of
   posted): finished in about 3 s.
