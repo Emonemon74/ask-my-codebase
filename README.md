@@ -20,7 +20,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 
 ## What it does
 
-| | |
+| Feature | What you get |
 |---|---|
 | **Repo tour** | What the project does, its main parts, how it works, the 5 files to read first ([details](#repo-tour-explain-this-repo)) |
 | **Cited Q&A** | Hybrid search (FAISS + BM25) over code split by tree-sitter; the first words arrive in about 1.5 s and every claim links to the exact lines ([details](#streaming-answers)) |
