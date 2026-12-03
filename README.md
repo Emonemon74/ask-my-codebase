@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 212](https://img.shields.io/badge/tests-212-brightgreen)
+![Tests: 231](https://img.shields.io/badge/tests-231-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -27,6 +27,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 | **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
 | **PR impact** | Changed functions with risk, likely broken calls, affected callers, runnable tests, docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
 | **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
+| **CLI** | `amc impact` before you push: affected code and tests for your local, uncommitted changes, offline ([details](#command-line-amc)) |
 | **MCP server** | `search_code`, `who_calls`, `change_impact` and more for Claude Code / Cursor ([details](#use-it-from-claude-code-mcp)) |
 | **Accounts** | Sign in with GitHub, saved conversations and reviews, share links ([details](#accounts-history-and-share-links)) |
 
@@ -42,7 +43,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **212 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **231 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -243,6 +244,26 @@ uv run uvicorn amc.api:app --port 8020
 cd web && npm install && npm run dev        # http://localhost:3010
 ```
 
+### Command line (`amc`)
+
+```bash
+amc impact                     # in any git repo, before you push: what does my change break, which tests to run?
+amc impact --base develop --json
+amc ask pallets/click "How are options parsed?"     # indexes the repo the first time
+amc index https://github.com/owner/repo
+amc repos
+```
+
+`amc impact` compares your working tree (uncommitted and unpushed changes) with the upstream branch, using only the
+code and the call graph: no network, no AI key, about 2 s on this repo. It exits with code **3** when the change
+removes a function that is still called, so it can guard a pre-push hook:
+
+```bash
+printf '#!/bin/sh\namc impact || [ $? -ne 3 ]\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+```
+
+(`uv run amc …` inside this repo, or `uv tool install .` to get `amc` everywhere.)
+
 ### Use it from Claude Code (MCP)
 
 ```bash
@@ -362,7 +383,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 212 tests, ~6 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 231 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

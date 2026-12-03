@@ -98,7 +98,8 @@ export async function askStream(
 }
 
 /** Some models cite as 【3】; the API fixes final answers, this fixes text while it streams. */
-export const fixCitations = (t: string) => t.replace(/【\s*(\d+)\s*(?:†[^】]*)?】/g, "[$1]");
+export const fixCitations = (t: string) =>
+  t.replace(/\[(\d+)\]\s*【\s*\1\s*(?:†[^】]*)?】/g, "[$1]").replace(/【\s*(\d+)\s*(?:†[^】]*)?】/g, "[$1]");
 
 export const shortSha = (sha: string) => sha.slice(0, 7);
 

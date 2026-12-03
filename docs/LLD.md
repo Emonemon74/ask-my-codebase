@@ -311,6 +311,20 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
 - **Data**: `bot_runs` (migration `da6daceed346`): installation, repo, PR, head commit, status, detail, comment id,
   summary; `GET /api/github/runs` lists non-skipped runs.
 
+## 10c. CLI (`cli.py`)
+
+- `amc impact [PATH] [--base REF] [--depth N] [--json] [--review]`: the repo root comes from `git rev-parse
+  --show-toplevel`. Base: `@{upstream}`, else `origin/HEAD`, `origin/main`, `origin/master`, else a local
+  `main`/`master` that isn't the current branch (on `main`, comparing with `main` would hide unpushed commits).
+  Diff: `git diff <merge-base(base, HEAD)>`, so committed-but-unpushed and uncommitted edits both count.
+- `snapshot()`: tracked + untracked-not-ignored files (`git ls-files -co --exclude-standard`) passing `fetch.wanted`,
+  read as UTF-8 (others skipped), copied to `data/local/<name>-<sha256 of paths+contents>`; an unchanged tree reuses
+  its folder and cached call graph. `LocalRepo` offers only what `impact.analyse` uses (`folder`, `meta`,
+  `file_text`), so no embeddings are built. URLs in the result become `path:line`.
+- Exit codes: 0 ok, 2 usage/git error, 3 when `removed_still_called` is non-empty (for pre-push hooks / CI).
+- `amc index URL`, `amc ask REPO "q" [-k] [--no-ai]` (same retrieval, call-graph facts and prompt as
+  `/api/ask/stream`; printed a line at a time so citations are normalised), `amc repos`.
+
 ## 11. HTTP API (`api.py`)
 
 | Method & path | Body / params | Rate limit | Returns |

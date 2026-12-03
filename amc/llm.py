@@ -153,11 +153,12 @@ def chat(
 
 
 CITE_FIX = re.compile(r"【\s*(\d+)\s*(?:†[^】]*)?】")
+CITE_DOUBLE = re.compile(r"\[(\d+)\]\s*【\s*\1\s*(?:†[^】]*)?】")  # "[8]【8†L39-L52】": the same citation twice
 
 
 def fix_citations(text: str) -> str:
     """Some models cite as 【3】 instead of [3]; normalise so the website can link them."""
-    return CITE_FIX.sub(r"[\1]", text)
+    return CITE_FIX.sub(r"[\1]", CITE_DOUBLE.sub(r"[\1]", text))
 
 
 def build_messages(

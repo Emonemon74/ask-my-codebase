@@ -183,3 +183,12 @@ def test_info_is_per_call_and_the_client_is_reused(models, monkeypatch):
     t.join()
     assert infos[0]["ms"] >= 50 > infos[1]["ms"]  # each caller sees its own timing, not the other's
     assert len(made) == 1  # one client for both calls
+
+
+def test_citations_in_the_models_own_format_are_normalised_without_doubling():
+    from amc.llm import fix_citations
+
+    assert fix_citations("Commands are objects [8]【8†L39-L52】 and groups 【7】.") == (
+        "Commands are objects [8] and groups [7]."
+    )
+    assert fix_citations("both [2]【3†L1】") == "both [2][3]"  # different numbers are both kept

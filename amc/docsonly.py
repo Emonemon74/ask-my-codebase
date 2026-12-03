@@ -92,15 +92,19 @@ def _python_code(src: str) -> tuple | None:
     skip = {tokenize.COMMENT, tokenize.NL, tokenize.ENCODING, tokenize.ENDMARKER}
     out = []
     prev = tokenize.NEWLINE  # type of the previous significant token
+    dropped_docstring = False
     for k, t in enumerate(toks):
         if t.type in skip:
             continue
         if t.type == tokenize.STRING and prev in (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT):
             nxt = next((u for u in toks[k + 1 :] if u.type not in (tokenize.COMMENT, tokenize.NL)), None)
             if nxt is None or nxt.type in (tokenize.NEWLINE, tokenize.ENDMARKER):
-                continue  # a string on its own line is a docstring (or a no-op): no behaviour
-        if t.type == tokenize.NEWLINE and prev == tokenize.NEWLINE:
+                dropped_docstring = True  # a string on its own line is a docstring (or a no-op): no behaviour
+                continue
+        if t.type == tokenize.NEWLINE and (prev == tokenize.NEWLINE or dropped_docstring):
+            dropped_docstring = False  # the docstring's own line end goes with it, so adding one changes nothing
             continue
+        dropped_docstring = False
         out.append((t.type, t.string if t.type not in (tokenize.INDENT, tokenize.DEDENT) else ""))
         prev = t.type
     return tuple(out)

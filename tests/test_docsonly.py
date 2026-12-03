@@ -48,8 +48,9 @@ def test_rebuilds_the_old_file_from_new_file_and_hunks():
         '    """Return a fresh random salt.\n\n    A new salt per file means the same password never repeats a key.\n    """\n    return os.urandom(16)\n',
         '    """Return a salt."""\n    # 16 bytes is plenty\n    return os.urandom(16)  # from the OS CSPRNG\n',
         '    """Return a salt."""\n\n    return os.urandom(\n        16\n    )\n',  # layout only
+        "    return os.urandom(16)\n",  # docstring removed
     ],
-    ids=["docstring", "comments", "formatting"],
+    ids=["docstring", "comments", "formatting", "docstring-removed"],
 )
 def test_python_docs_comments_and_layout_are_docs_only(new_body):
     new = PY_OLD.replace('    """Return a salt."""\n    return os.urandom(16)\n', new_body)
@@ -155,3 +156,26 @@ def test_runnable_ids_for_helpers_classes_and_go():
     assert impact.runnable_id(by["TestEnc.test_it"]) == "tests/test_enc.py::TestEnc::test_it"
     assert impact.runnable_id(by["helper"]) == "go test ./pkg"
     assert impact.runnable_id(by["TestA"]).endswith("-run '^TestA$'")
+
+
+def test_conftest_runs_its_whole_folder_and_covers_the_tests_inside():
+    from amc.callgraph import CallGraph
+
+    files = {
+        **FILES,
+        "tests/conftest.py": "import pytest\n\n\n@pytest.fixture\ndef salt():\n    return encrypt_file(3)\n",
+    }
+    g = CallGraph.build(files)
+    by = {n.name: n for n in g.nodes}
+    assert impact.runnable_id(by["salt"]) == "tests/"
+    changed = [n for n in g.nodes if n.name == "encrypt_file"]
+    ids = {t.id for t in impact.tests_to_run(impact.affected_by(g, changed), changed)}
+    assert ids == {"tests/"}  # tests/test_enc.py is inside tests/, so it isn't listed again
+
+
+def test_adding_a_docstring_where_there_was_none_is_docs_only():
+    old = "def add_one(x):\n    return x + 1\n"
+    new = 'def add_one(x):\n    """Add one."""\n    return x + 1\n'
+    assert only_docs("a.py", old, new, 1, 3)
+    assert only_docs("a.py", new, old, 1, 2)  # and removing it
+    assert not only_docs("a.py", old, 'def add_one(x):\n    """Add one."""\n    return x + 2\n', 1, 3)

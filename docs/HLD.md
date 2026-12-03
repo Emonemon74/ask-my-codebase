@@ -35,7 +35,7 @@ Generic chat-with-code tools answer (1) loosely and can't answer (2) or (3) with
 | Developer in a browser | Web page (`amc/web/index.html`) served by FastAPI | paste repo → tour → ask questions → "who calls this?" → paste PR |
 | Scripts / other apps | REST + Server-Sent Events API (`amc/api.py`) | search, ask, impact as JSON |
 | AI coding assistants | MCP server over stdio (`amc/mcp_server.py`) | `search_code`, `who_calls`, `change_impact`, `get_file` … the assistant's own model writes the answer |
-| Terminal users | CLI **(planned)** | `amc index .`, `amc ask`, `amc impact --base main` |
+| Terminal users | CLI (`amc/cli.py`) | `amc impact` on the local working tree before pushing (no network or AI key needed; exit code 3 on a likely-broken call); `amc index`, `amc ask`, `amc repos` for GitHub repos. Q&A over a local folder is **planned** |
 | Teams on GitHub | **PR bot** (GitHub App, `amc/bot.py`) | every pull request gets an impact comment, edited on each push |
 
 ## 4. System context
@@ -70,7 +70,7 @@ flowchart TB
         WEB[Web page]
         REST[REST / SSE API<br/>api.py]
         MCP[MCP server<br/>mcp_server.py]
-        CLI[CLI - planned]
+        CLI[CLI]
     end
     subgraph L2[Feature layer]
         ASK[Ask: retrieve + cited answer<br/>retrieval.py · llm.py]

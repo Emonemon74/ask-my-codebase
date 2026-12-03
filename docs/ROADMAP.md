@@ -99,6 +99,12 @@ Call `move_to_end` on access and `popitem(last=False)` when over the limit.
 **Done when:** `amc index .` on this repo works and search results point at local files.
 
 ### 1.2 CLI (`amc/cli.py`)
+
+> **Partly done (Dec 3, 2026):** `amc impact` works on the local working tree (uncommitted and unpushed
+> changes, compared with the upstream branch; only the code and the call graph, so no network, embeddings or AI
+> key; exit code 3 on a likely-broken call), plus `amc index` / `amc ask` / `amc repos` for GitHub repos. Built with
+> argparse rather than Typer/Rich. Not yet: Q&A over a local folder (needs 1.1), `search`, `who-calls`, `tour`, `rm`.
+
 **Stack:** Typer (commands) + Rich (colours, trees, tables, live streaming).
 Add `amc = "amc.cli:app"` to `[project.scripts]`.
 

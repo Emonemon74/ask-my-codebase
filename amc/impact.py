@@ -235,6 +235,9 @@ def runnable_id(node: Node) -> str:
     tests that use it are in there, including fixture users the call graph can't see."""
     fw = _framework(node.path)
     parts = node.name.split(".")
+    if PurePosixPath(node.path).name == "conftest.py":  # its fixtures/hooks apply to every test in that folder
+        folder = str(PurePosixPath(node.path).parent)
+        return "." if folder == "." else folder + "/"
     if fw == "pytest" and node.kind != "module":
         if parts[-1].startswith("test"):
             return test_id(node)
@@ -247,9 +250,13 @@ def runnable_id(node: Node) -> str:
 
 
 def _covered(test: str, ids: set[str]) -> bool:
-    """A test already included through its file or class (`a.py` covers `a.py::T::test_x`)."""
+    """A test already included through its folder, file or class (`tests/` covers `tests/a.py`, `a.py` covers
+    `a.py::T::test_x`)."""
     parts = test.split("::")
-    return any("::".join(parts[:k]) in ids for k in range(1, len(parts)))
+    if any("::".join(parts[:k]) in ids for k in range(1, len(parts))):
+        return True
+    path = parts[0]
+    return any(d != path and (d == "." or (d.endswith("/") and path.startswith(d))) for d in ids)
 
 
 def tests_to_run(affected: list[Affected], changed: list[Node]) -> list[TestRef]:
@@ -291,8 +298,9 @@ def risk_for(graph: CallGraph, idx: RepoIndex, node: Node, tests_reaching: set[i
     real = [c for c in callers if not c.is_test and c.kind != "module"]
     top = node.path.split("/")[0] if "/" in node.path else ""
     other_dirs = sorted({c.path.split("/")[0] for c in real if "/" in c.path and c.path.split("/")[0] != top})
-    public = bool(PUBLIC_MARKERS.search(_head_lines(idx, node))) or (
-        node.path.endswith(".py") and not node.name.split(".")[-1].startswith("_") and node.kind != "method"
+    public = not node.is_test and (
+        bool(PUBLIC_MARKERS.search(_head_lines(idx, node)))
+        or (node.path.endswith(".py") and not node.name.split(".")[-1].startswith("_") and node.kind != "method")
     )
     untested = node.id not in tests_reaching and not node.is_test
     reasons = []
