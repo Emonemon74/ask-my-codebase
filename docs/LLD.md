@@ -348,6 +348,19 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
 - Call-graph rule added with it: `ClassName.method()` where `ClassName` is one of the repo's classes links to that
   class's method (`how="class"`; several matches -> ambiguous). Graph `VERSION` 5.
 
+## 10b3. Code health (`health.py`)
+
+- Unused = a function/method/class (not test code) with no incoming edge, not an entry point (decorated; special
+  method; `test*`/`Benchmark*`/`Example*`/`Fuzz*`; `.d.ts`; under `migrations/` or `alembic/`; `main` or named in
+  `pyproject.toml`/`setup.cfg`/`package.json`/...; `export`; a method of a class with a base outside the repo, dotted
+  bases included), linkable by the call graph (not in `SKIP_NAMES`, 3+ chars, defined at most 3 times; methods and Go
+  receiver functions need a `_` or camelCase name), and whose name appears nowhere else in the repo's source.
+  `_name` -> `unused`, else `unused_public` ("no caller in the repo": may be API).
+- Hotspots: distinct non-test callers (and their files), most first.
+- Untested (only with coverage: `executed_lines(file)`): called public Python functions none of whose body lines ran.
+  Without coverage it is omitted: from the call graph it was wrong for 74% of flagged functions (eval/README.md).
+- `GET /api/repos/{rid}/health`, web `/repos/[id]/health`, `amc health [PATH|owner/repo] [--coverage F] [--json]`.
+
 ## 10c. CLI (`cli.py`)
 
 - `amc impact [PATH] [--base REF] [--depth N] [--json] [--review]`: the repo root comes from `git rev-parse

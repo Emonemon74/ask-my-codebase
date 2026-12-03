@@ -168,3 +168,23 @@ export type BotRun = {
   created_at: string;
 };
 export type BotRuns = { configured: boolean; runs: BotRun[] };
+
+export type HealthItem = {
+  name: string;
+  kind: string;
+  path: string;
+  start: number;
+  url: string;
+  lines?: number;
+  callers?: number;
+  caller_files?: number;
+};
+export type HealthReport = {
+  repo: RepoMeta;
+  summary: { definitions: number; files: number; unused_private: number; unused_public: number; unused_lines: number; untested_public: number | null };
+  unused: HealthItem[];
+  unused_public: HealthItem[];
+  hotspots: HealthItem[];
+  untested: HealthItem[];
+  notes: string;
+};

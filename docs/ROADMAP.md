@@ -261,6 +261,10 @@ and the README reports the extra latency and tokens it costs.
 
 Phase 3 answers "which callers and tests are affected". v2 targets the changes most likely to *break* callers.
 
+### 7.0c Code health ✅
+Done Dec 3, 2026 (`amc/health.py`): unused code (every listed item hand-checked on 8 repos), hotspots, untested from
+coverage only (the static guess was wrong 74% of the time).
+
 ### 7.0b "Tests to run" measured against coverage ✅
 Done Dec 3, 2026 (`eval/impact_coverage.py`): depth-3 recall/precision 66%/84% (THEncrypterX), 58%/52% (this repo),
 after two fixes the measurement found (special methods, HTTP routes). See eval/README.md.

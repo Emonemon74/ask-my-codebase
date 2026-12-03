@@ -104,6 +104,33 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## Code health: "unused" checked by hand (Dec 3, 2026)
+
+`amc/health.py` lists possibly unused code, hotspots (most callers) and, given coverage data, called functions no
+test ran. "Unused" is the claim that can do harm (someone deletes live code), so every listed item was checked by
+hand on 8 repos (click, starlette, itsdangerous, express, chi, fastapi template, THEncrypterX, this repo).
+
+**First version** (callers in the graph, minus decorated/special/config-named/exported code): on click, starlette and
+THEncrypterX it listed 15 private "unused" items. **All 13 I traced by hand were live code** (the other 2 were
+removed by the same rule before I looked at them): methods passed as values (`partial(self._handle_simple, ...)`,
+`start_task(self._run)`, a thread `target=self._sample_loop`), functions stored in a dict (click's
+`_get_text_stdin`), exception classes that are raised and caught, aliases returned from `__getattr__`, and
+`TextWrapper(textwrap.TextWrapper)`, whose dotted outside base was mistaken for the repo class of the same name. Rules added: a name mentioned anywhere
+besides its definition counts as used; a dotted base is outside the repo. Then, among public items: `test_*`
+functions outside `tests/` (pytest collects them), Go methods with a receiver (`Less` behind `sort.Interface`),
+TypeScript `.d.ts` declarations, and Alembic `upgrade`/`downgrade` (called by name) — each now left out.
+
+**Final version**: 0 private "unused" items on all 8 repos, and 9 public "no caller in the repo" items, all correct:
+library API (`CommandCollection.add_source`, `Router.add_websocket_route`), a generated API client's unused methods
+(4), an exported Go function in an example, and `config_text_for` before it was wired up. Finding dead code is shown
+by tests (a private function nobody calls is listed); on these well-kept repos there was none to find, so its
+real-world recall is unmeasured.
+
+**"No test reaches it" from the call graph alone was wrong 74% of the time** (14 of 19 functions it flagged in this
+repo were run by tests, through routes, the CLI and runtime wiring), so that list now comes only from coverage
+(`amc health --coverage .coverage`). With coverage it found real gaps here: `amc index` / `ask` / `repos` have no
+tests, and the code talking to Redis, GitHub OAuth and the embedding model only runs against fakes.
+
 ## "Tests to run" against coverage ground truth (Dec 3, 2026)
 
 Until now the *tests to run* list was spot-checked, never measured. `eval/impact_coverage.py` measures it against

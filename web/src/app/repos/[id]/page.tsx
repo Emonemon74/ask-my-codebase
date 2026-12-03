@@ -92,6 +92,9 @@ function RepoInner() {
         <Link href={`/repos/${id}/graph`} className="ml-auto text-sm font-medium text-accent hover:underline">
           Call-graph explorer →
         </Link>
+        <Link href={`/repos/${id}/health`} className="text-sm font-medium text-accent hover:underline">
+          Code health →
+        </Link>
       </div>
       <Tour repoId={id} slug={meta.slug} onAsk={(q) => chat.current?.ask(q)} />
 

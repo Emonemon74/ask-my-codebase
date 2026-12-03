@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import auth, bot, callgraph, db, githubapp, history, impact, llm, metrics, overview
+from . import auth, bot, callgraph, db, githubapp, health, history, impact, llm, metrics, overview
 from .auth import current_user
 from .config import settings
 from .db import User
@@ -217,6 +217,17 @@ def symbols(rid: str, q: str = Query(min_length=1, max_length=100), limit: int =
         {"name": n.name, "kind": n.kind, "path": n.path, "start": n.start, "is_test": n.is_test}
         for n in graph.search(q, limit)
     ]
+
+
+@app.get("/api/repos/{rid}/health")
+def repo_health(rid: str):
+    """Possibly unused code, hotspots, and public code no test reaches (see amc/health.py for what's left out)."""
+    idx = _index_for(rid)
+    report = health.health(callgraph.get_graph(idx), idx.file_text, health.config_text_for(idx.folder / "files"))
+    for key in ("unused", "unused_public", "hotspots", "untested"):
+        for item in report[key]:
+            item["url"] = blob_url(idx.meta, item["path"], item["start"], item["start"])
+    return {"repo": idx.meta, **report}
 
 
 @app.get("/api/repos/{rid}/symbol")

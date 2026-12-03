@@ -281,3 +281,11 @@ def test_answer_and_llm_metrics(client, monkeypatch):
 def test_readyz_reports_the_database(client):
     r = client.get("/api/readyz")
     assert r.status_code == 200 and r.json()["database"] == "ok"
+
+
+def test_health_route(client):
+    r = client.get(f"/api/repos/{RID}/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body["summary"]) >= {"definitions", "unused_private", "unused_public", "untested_public"}
+    assert all(item["url"].startswith("https://github.com/") for item in body["hotspots"])

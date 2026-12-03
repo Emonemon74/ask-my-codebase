@@ -135,6 +135,34 @@ def _framework_is_pytest(test_id: str) -> bool:
     return path.endswith((".py", "/")) or path == "."
 
 
+def cmd_health(args) -> int:
+    from . import callgraph, health
+
+    target = Path(args.target)
+    root = target
+    if target.exists():  # a local folder: the working tree, as `amc impact` reads it
+        root = Path(_git(target, "rev-parse", "--show-toplevel").strip())
+        repo = snapshot(root, Path(settings.data_dir) / "local")
+        config = health.config_text_for(root)
+    else:
+        from .fetch import FetchError
+
+        try:
+            repo = _ready_index(_registry(), args.target)
+        except FetchError as e:
+            raise CLIError(str(e)) from e
+        config = health.config_text_for(repo.folder / "files")
+    executed = None
+    if args.coverage:
+        try:
+            executed = health.executed_lines(args.coverage, root if target.exists() else repo.folder / "files")
+        except ImportError as e:
+            raise CLIError("--coverage needs the coverage package: pip install coverage") from e
+    report = health.health(callgraph.get_graph(repo), repo.file_text, config, executed=executed)  # type: ignore[arg-type]
+    print(json.dumps(report, indent=2) if args.json else health.format_text(report))
+    return 0
+
+
 # ---------------------------------------------------------------- GitHub repos (index / ask / repos)
 def _registry():
     from .registry import Registry
@@ -226,6 +254,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.add_argument("--review", action="store_true", help="add a short AI review (needs LLM_API_KEY)")
     p.set_defaults(func=cmd_impact)
+
+    p = sub.add_parser("health", help="possibly unused code, hotspots, untested public functions")
+    p.add_argument("target", nargs="?", default=".", help="a folder in a git repo (default: here), or owner/repo")
+    p.add_argument("--coverage", help="a coverage.py data file (pytest --cov): adds called functions no test ran")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_health)
 
     p = sub.add_parser("index", help="index a public GitHub repo")
     p.add_argument("url")

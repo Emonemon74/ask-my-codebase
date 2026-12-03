@@ -88,3 +88,24 @@ def test_unchanged_tree_reuses_its_snapshot(repo):
     run_cli("impact", str(repo))
     run_cli("impact", str(repo))
     assert len(list((settings.data_dir / "local").glob("work-*"))) == 1
+
+
+def test_health_on_a_local_repo(repo):
+    (repo / "app.py").write_text(APP + "\n\ndef _forgotten(x):\n    return x * 2\n")
+    code, out = run_cli("health", str(repo))
+    assert code == 0 and "_forgotten (app.py:9, 2 lines)" in out
+
+
+def test_health_with_coverage_lists_called_functions_no_test_ran(repo, tmp_path):
+    import subprocess as sp
+    import sys
+
+    (repo / "app.py").write_text(APP + "\n\ndef double(x):\n    return compute_total(x) * 2\n")
+    cov = tmp_path / "cov.data"
+    test = repo / "tests" / "test_app.py"
+    sp.run([sys.executable, "-m", "coverage", "run", f"--data-file={cov}", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+            str(test)], cwd=repo, check=True, capture_output=True)  # fmt: skip
+    code, out = run_cli("health", str(repo), "--coverage", str(cov))
+    assert code == 0 and "CALLED, BUT NO TEST RAN IT" in out
+    untested = out.split("CALLED, BUT NO TEST RAN IT")[1]
+    assert "compute_total" not in untested and "add_one" not in untested  # the test ran both

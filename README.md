@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 266](https://img.shields.io/badge/tests-266-brightgreen)
+![Tests: 274](https://img.shields.io/badge/tests-274-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -27,6 +27,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 | **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
 | **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, affected callers, runnable tests (measured against coverage), docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
 | **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
+| **Code health** | Possibly unused code (every listed item hand-checked on 8 repos), hotspots, and with coverage the called functions no test runs; web page, CLI `amc health`, API ([details](eval/README.md#code-health-unused-checked-by-hand-dec-3-2026)) |
 | **CLI** | `amc impact` before you push: affected code and tests for your local, uncommitted changes, offline ([details](#command-line-amc)) |
 | **MCP server** | `search_code`, `who_calls`, `change_impact` and more for Claude Code / Cursor ([details](#use-it-from-claude-code-mcp)) |
 | **Accounts** | Sign in with GitHub, saved conversations and reviews, share links ([details](#accounts-history-and-share-links)) |
@@ -45,7 +46,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **266 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **274 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -281,6 +282,7 @@ amc impact --base develop --json
 amc ask pallets/click "How are options parsed?"     # indexes the repo the first time
 amc index https://github.com/owner/repo
 amc repos
+amc health [--coverage .coverage]                # unused code, hotspots, called functions no test ran
 ```
 
 `amc impact` compares your working tree (uncommitted and unpushed changes) with the upstream branch, using only the
@@ -412,7 +414,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 266 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 274 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

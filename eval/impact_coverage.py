@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from amc import impact
 from amc.callgraph import CallGraph
-from amc.chunker import _parser
+from amc.health import body_lines
 
 PARAMS = re.compile(r"\[.*\]$")
 
@@ -34,20 +34,6 @@ PARAMS = re.compile(r"\[.*\]$")
 def test_name(context: str) -> str:
     """'tests/test_a.py::TestX::test_y[p1]|run' -> 'tests/test_a.py::TestX::test_y'."""
     return PARAMS.sub("", context.rsplit("|", 1)[0])
-
-
-def body_lines(src: str) -> dict[int, tuple[int, int]]:
-    """{first line of a definition (decorators included): (first body line, last line)} for Python functions."""
-    out: dict[int, tuple[int, int]] = {}
-    stack = [_parser("python").parse(src.encode("utf-8")).root_node]
-    while stack:
-        n = stack.pop()
-        if n.type == "function_definition" and (body := n.child_by_field_name("body")) is not None:
-            outer = n.parent if n.parent is not None and n.parent.type == "decorated_definition" else n
-            # a one-line `def f(): return 1` has its body on the def line: that line counts then
-            out[outer.start_point[0] + 1] = (body.start_point[0] + 1, n.end_point[0] + 1)
-        stack.extend(n.children)
-    return out
 
 
 def covered_by(selection_id: str, test: str) -> bool:
