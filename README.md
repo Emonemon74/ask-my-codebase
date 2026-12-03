@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 259](https://img.shields.io/badge/tests-259-brightgreen)
+![Tests: 262](https://img.shields.io/badge/tests-262-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -38,12 +38,14 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   questions. On 120 questions over 5 repos and 4 languages (85 of them LLM-drafted and reviewed by hand) with a
   held-out split, a reranker that looked better on the dev half added nothing on the held-out half, so it was left
   out. 96% of answer claims carry a citation and 91% of those are supported by the cited code ([eval](eval/README.md)).
+- **Quality can't silently drop.** A retrieval gate runs a fixed slice of the eval in CI whenever search code
+  changes; three deliberately broken one-line changes all fail it ([details](eval/README.md#retrieval-gate-in-ci-dec-3-2026)).
 - **Precision rules from real mistakes.** Each call-graph rule came from finding a wrong edge in random samples; the
   PR analysis was hand-checked on 5 merged PRs (90% recall, 100% precision), and the first live bot run led to
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **259 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **262 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -400,7 +402,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 259 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 262 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

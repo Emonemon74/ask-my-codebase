@@ -208,6 +208,9 @@ Keep whatever wins, and write up what didn't.
 
 ---
 
+### 4.6 Retrieval gate in CI ✅
+Done Dec 3, 2026: `eval/ci_gate.py` + `.github/workflows/eval.yml`; catches 3 of 3 deliberately broken changes.
+
 ### 4.5 Graph-RAG (measured: not proven)
 Done Dec 3, 2026 as an option, off by default: dev multi-hop all@8 29% -> 71%, held-out test 71% -> 43% (57% after a
 fix found on test). Needs a larger, new held-out multi-hop set before it can be the default. Details in

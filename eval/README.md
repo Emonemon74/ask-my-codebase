@@ -104,6 +104,27 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## Retrieval gate in CI (Dec 3, 2026)
+
+`eval/ci_gate.py` runs the dev questions of click, chi and itsdangerous (27 single-hop, 7 multi-hop with 14 gold
+pieces; Python + Go) with the baseline search and no AI, and compares counts with `ci_baseline.json`. The workflow
+`.github/workflows/eval.yml` runs it on every pull request or push that touches the search code (`index.py`,
+`chunker.py`, `retrieval.py`, `callgraph.py`, `fetch.py`, `config.py`, `eval/`, `uv.lock`). The model and the
+indexes are cached; the index cache key includes the indexing code, so a chunking change re-indexes. From an empty
+cache it took 3.6 min locally and reproduced the committed numbers exactly (the eval is deterministic).
+
+A count may drop by at most 1 (one question is ~4%). Tried on purpose, one line each:
+
+| deliberately broken change | top 5 | first place | multi-hop top 8 | gate |
+|---|---|---|---|---|
+| BM25 weight rule disabled (`KEYWORD_WEIGHT = 1.0`) | 18 → 16 | 4 → 5 | 9 → 9 | **fails** |
+| filler words kept in keyword search | 18 → 18 | 4 → 2 | 9 → 9 | **fails** |
+| tests no longer ranked below code | 18 → 11 | 4 → 4 | 9 → 9 | **fails** |
+| a comment edited | unchanged | unchanged | unchanged | passes |
+
+The first version gated only the top 5 and the multi-hop count; the second break passed it, so first place is gated
+too. Accept an intended change (or raise the bar after a gain) with `uv run python eval/ci_gate.py --update`.
+
 ## Graph-RAG: expanding results along the call graph (Dec 3, 2026)
 
 Multi-hop questions need a function *and* one it calls, and a single search often ranks only one of them (dev

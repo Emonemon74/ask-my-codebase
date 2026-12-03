@@ -1,0 +1,60 @@
+name: Retrieval eval
+
+# A small, fixed slice of the retrieval eval (eval/ci_gate.py) runs whenever code that decides what search returns
+# changes, and fails the check if results get worse. It catches regressions unit tests can't see, e.g. a scoring
+# constant changed by mistake (tried: three deliberately broken one-line changes all fail it; a comment change passes).
+
+on:
+  pull_request:
+    paths:
+      - "amc/index.py"
+      - "amc/chunker.py"
+      - "amc/retrieval.py"
+      - "amc/callgraph.py"
+      - "amc/fetch.py"
+      - "amc/config.py"
+      - "eval/**"
+      - "uv.lock"
+      - ".github/workflows/eval.yml"
+  push:
+    branches: [main]
+    paths:
+      - "amc/index.py"
+      - "amc/chunker.py"
+      - "amc/retrieval.py"
+      - "amc/callgraph.py"
+      - "amc/fetch.py"
+      - "amc/config.py"
+      - "eval/**"
+      - "uv.lock"
+      - ".github/workflows/eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PRELOAD_MODEL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install (locked)
+        run: uv sync --frozen
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: data/models
+          key: embed-model-${{ hashFiles('amc/config.py') }}
+      - name: Cache the eval indexes (rebuilt whenever indexing code changes)
+        uses: actions/cache@v4
+        with:
+          path: data/repos
+          key: eval-indexes-${{ hashFiles('eval/repos.json', 'amc/index.py', 'amc/chunker.py', 'amc/fetch.py', 'amc/config.py', 'uv.lock') }}
+      - name: Retrieval gate (click, chi, itsdangerous; dev questions; no AI)
+        run: uv run python eval/ci_gate.py
