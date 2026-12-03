@@ -380,3 +380,25 @@ def test_daily_limit_per_owner(env, monkeypatch):
     # skipped runs don't use up the limit, and a raised limit lets the next PR through
     monkeypatch.setattr(settings, "bot_daily_runs_per_owner", 3)
     assert "queued" in bot.handle_event("pull_request", pr_event(number=4))[1]
+
+
+def test_set_webhook_url_patches_the_app_hook_with_the_app_jwt(env, monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"url": "https://new.example/api/github/webhook"})
+
+    monkeypatch.setattr(githubapp, "_client", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
+    githubapp.set_webhook_url("https://new.example/api/github/webhook")
+    (req,) = seen
+    assert req.method == "PATCH" and str(req.url) == "https://api.github.com/app/hook/config"
+    assert json.loads(req.content) == {"url": "https://new.example/api/github/webhook"}
+    claims = jwt.decode(req.headers["Authorization"].removeprefix("Bearer "), options={"verify_signature": False})
+    assert claims["iss"] == "12345"
+
+    monkeypatch.setattr(
+        githubapp, "_client", lambda: httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(401)))
+    )
+    with pytest.raises(githubapp.GitHubAppError):
+        githubapp.set_webhook_url("https://x.example/api/github/webhook")

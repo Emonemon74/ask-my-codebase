@@ -143,6 +143,11 @@ def make_handler(state: str, form_action: str, manifest_json: str, out_dir: Path
 def main() -> None:
     ap = argparse.ArgumentParser(description="Create the Ask My Codebase PR bot as a GitHub App.")
     ap.add_argument("--webhook-url", required=True, help="public URL of /api/github/webhook")
+    ap.add_argument(
+        "--update-webhook",
+        action="store_true",
+        help="don't create an App: point the existing one (from .env) at --webhook-url",
+    )
     ap.add_argument("--name", default="ask-my-codebase-bot", help="App name (must be unique on GitHub)")
     ap.add_argument("--org", default="", help="create it under this organisation instead of your account")
     ap.add_argument("--homepage", default="https://github.com/Emonemon74/ask-my-codebase")
@@ -153,6 +158,14 @@ def main() -> None:
     args = ap.parse_args()
     if not args.webhook_url.startswith("https://"):
         raise SystemExit("--webhook-url must be https:// (GitHub only delivers webhooks to public HTTPS URLs).")
+    if args.update_webhook:
+        from . import githubapp
+
+        if not githubapp.configured():
+            raise SystemExit("No GitHub App in .env yet: run amc-bot-setup without --update-webhook first.")
+        githubapp.set_webhook_url(args.webhook_url)
+        print(f"Webhook now points at {args.webhook_url}")
+        return
 
     state = secrets.token_urlsafe(16)
     done: dict = {}

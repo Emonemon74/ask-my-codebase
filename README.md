@@ -217,6 +217,15 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 - At most `MAX_REPOS` (40) indexes are kept; the oldest are deleted first.
 - Cached call graphs and tours carry a logic version, so they're rebuilt automatically after an upgrade.
 
+## Free beta from your own machine
+
+No server or card needed: `scripts/beta.sh start` builds the production web app, starts the API and a worker, and
+opens a free Cloudflare quick tunnel; it prints a public `https://….trycloudflare.com` link to share. The link changes
+on each `start` (the PR bot's webhook is updated automatically), works while the machine is awake, and
+`scripts/beta.sh restart` reloads `.env` without changing it. Rate limits use the visitor's real IP
+(`TRUSTED_PROXIES=1`: Cloudflare appends it as the last `X-Forwarded-For` entry; a faked header is ignored), and
+`/metrics` and the API docs aren't reachable through the link. `scripts/beta.sh stop` takes it down.
+
 ## Deploy
 
 ### Full stack on one server (recommended)

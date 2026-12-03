@@ -86,6 +86,14 @@ def installation_token(installation_id: int) -> str:
     return data["token"]
 
 
+def set_webhook_url(url: str) -> None:
+    """Point the App's webhook at a new address (used when a free tunnel's link changes on restart)."""
+    with _client() as c:
+        r = c.patch(f"{API}/app/hook/config", headers={"Authorization": f"Bearer {app_jwt()}"}, json={"url": url})
+    if r.status_code >= 400:
+        raise GitHubAppError(f"Could not update the webhook URL ({r.status_code})")
+
+
 class InstallationClient:
     """The few REST calls the bot makes, authenticated with one installation's token."""
 
