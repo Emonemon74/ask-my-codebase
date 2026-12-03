@@ -17,6 +17,9 @@ export function Header() {
         <Link href="/review" className="text-muted hover:text-ink">
           Review a PR
         </Link>
+        <Link href="/bot" className="text-muted hover:text-ink">
+          PR bot
+        </Link>
         <a
           href="https://github.com/Emonemon74/ask-my-codebase"
           target="_blank"

@@ -11,7 +11,18 @@ from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, String, Text, create_engine, event
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
+)
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
@@ -131,6 +142,37 @@ class Review(Base):
             "affected": s.get("affected", 0),
             "tests": s.get("tests", 0),
             "likely_broken": len(self.result.get("removed_still_called", [])),
+        }
+
+
+class BotRun(Base):
+    """One analysis by the GitHub PR bot: a pull request at one head commit. Unique per (repo, PR, commit), so a
+    re-delivered or repeated event never analyses or comments twice; comment_id lets later pushes edit one comment."""
+
+    __tablename__ = "bot_runs"
+    __table_args__ = (UniqueConstraint("repo_full", "pr_number", "head_sha", name="uq_bot_run_commit"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    installation_id: Mapped[int] = mapped_column(BigInteger)
+    repo_full: Mapped[str] = mapped_column(String(200), index=True)
+    pr_number: Mapped[int] = mapped_column(Integer)
+    head_sha: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(20), default="queued")  # queued | running | done | error | skipped
+    detail: Mapped[str] = mapped_column(Text, default="")
+    comment_id: Mapped[int | None] = mapped_column(BigInteger)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    def view(self) -> dict:
+        return {
+            "repo": self.repo_full,
+            "pr": self.pr_number,
+            "head_sha": self.head_sha,
+            "status": self.status,
+            "detail": self.detail,
+            "summary": self.summary,
+            "created_at": self.created_at.isoformat(),
         }
 
 

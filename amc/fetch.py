@@ -8,6 +8,7 @@ and enforces size limits.
 import io
 import re
 import tarfile
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -110,10 +111,19 @@ def parse_github_url(url: str) -> RepoRef:
     return RepoRef(m.group(1), m.group(2), m.group(3))
 
 
+# A GitHub token for the current job only (the PR bot sets its App installation token here); otherwise
+# GITHUB_TOKEN from the settings, if any. A ContextVar so concurrent jobs never see each other's token.
+token_override: ContextVar[str | None] = ContextVar("github_token_override", default=None)
+
+
+def current_token() -> str:
+    return token_override.get() or settings.github_token
+
+
 def _headers() -> dict[str, str]:
     h = {"Accept": "application/vnd.github+json", "User-Agent": "ask-my-codebase"}
-    if settings.github_token:
-        h["Authorization"] = f"Bearer {settings.github_token}"
+    if token := current_token():
+        h["Authorization"] = f"Bearer {token}"
     return h
 
 
@@ -154,8 +164,13 @@ def download_files(repo: RepoRef, sha: str, client: httpx.Client) -> dict[str, s
     """Stream the tarball (size-capped) and return {relative_path: text}."""
     limit = settings.max_download_mb * 1024 * 1024
     buf = io.BytesIO()
-    url = f"https://codeload.github.com/{repo.slug}/tar.gz/{sha}"
-    with client.stream("GET", url, headers={"User-Agent": "ask-my-codebase"}) as r:
+    if current_token():
+        # Authenticated: the API's tarball endpoint redirects to a short-lived signed codeload URL.
+        # (httpx drops the Authorization header when a redirect goes to another host.)
+        url, headers = f"https://api.github.com/repos/{repo.slug}/tarball/{sha}", _headers()
+    else:
+        url, headers = f"https://codeload.github.com/{repo.slug}/tar.gz/{sha}", {"User-Agent": "ask-my-codebase"}
+    with client.stream("GET", url, headers=headers) as r:
         if r.status_code != 200:
             raise FetchError(f"Download failed (HTTP {r.status_code}).")
         for block in r.iter_bytes():

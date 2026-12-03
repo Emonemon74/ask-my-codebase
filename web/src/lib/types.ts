@@ -146,3 +146,14 @@ export type ReviewSummary = {
 
 export type SavedReview = ReviewSummary & { share_token: string | null; result: ImpactResult };
 export type SharedReview = Omit<ReviewSummary, "shared"> & { owner: string | null; result: ImpactResult };
+
+export type BotRun = {
+  repo: string;
+  pr: number;
+  head_sha: string;
+  status: "queued" | "running" | "done" | "error" | "skipped";
+  detail: string;
+  summary: { changed_symbols?: number; affected?: number; tests?: number; likely_broken?: number };
+  created_at: string;
+};
+export type BotRuns = { configured: boolean; runs: BotRun[] };

@@ -47,6 +47,15 @@ Answers cite well: on 14 held-out questions, 96% of claims carry a citation and 
 by the excerpt they cite (judged by a different model, 10/10 spot-checked by hand).
 Full tables, method and caveats: [`eval/README.md`](eval/README.md).
 
+## PR bot: impact comments on every pull request
+
+Install the GitHub App and each PR gets one comment, edited on every push: changed functions with risk, **likely
+broken calls** (deleted functions still called elsewhere), callers that could be affected, the exact test command,
+and a sanitised AI review. Webhooks are HMAC-verified; each (repo, PR, commit) is analysed once; jobs run on the
+Redis workers; private repos are skipped until access control exists. Create the App in one click with
+`uv run amc-bot-setup --webhook-url https://<domain>/api/github/webhook` (GitHub's manifest flow). Design, security
+notes and setup: [`docs/BOT.md`](docs/BOT.md). Tested on a real PR (`pallets/itsdangerous#378`, ~3 s).
+
 ## Change impact ("what will this PR break? which tests should I run?")
 
 Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_impact`) and get, from the call graph:

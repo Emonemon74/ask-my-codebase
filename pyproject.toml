@@ -17,6 +17,7 @@ dependencies = [
     "prometheus-client>=0.26.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
     "redis>=8.2.0",
     "rq>=3.0.1",
     "sqlalchemy>=2.1.9",
@@ -36,6 +37,7 @@ dev = [
 [project.scripts]
 amc-mcp = "amc.mcp_server:main"
 amc-worker = "amc.worker:main"
+amc-bot-setup = "amc.bot_setup:main"
 
 [build-system]
 requires = ["hatchling"]

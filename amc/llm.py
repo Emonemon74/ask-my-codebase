@@ -145,6 +145,7 @@ def chat(
         LLM_CALLS.labels(name, "ok").inc()
         if info is not None:  # per call, so concurrent requests never see each other's values
             info["model"] = name
+            info["finish_reason"] = getattr(r.choices[0], "finish_reason", None)  # not every provider sends it
             info["ms"] = (time.perf_counter() - started) * 1000  # the API call only, not any pacing wait
         return r.choices[0].message.content or ""
     assert error is not None

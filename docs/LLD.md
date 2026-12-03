@@ -284,6 +284,33 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
 
 ---
 
+## 10b. PR bot (`bot.py`, `githubapp.py`, `bot_setup.py`)
+
+- **Webhook** `POST /api/github/webhook`: 503 if the App isn't configured; 401 unless `X-Hub-Signature-256` is the
+  HMAC-SHA256 of the raw body (constant-time compare). `handle_event`: `ping` → pong; only `pull_request` with
+  action `opened|synchronize|reopened|ready_for_review`, open, not draft (unless `BOT_REVIEW_DRAFTS`); private repos
+  recorded as `skipped`. A `BotRun` row is unique per (repo, PR, head commit); an `IntegrityError` means a redelivery
+  → 200 `duplicate` (a previously `error` run is reset and retried). Then `_start` enqueues `process_run` on RQ
+  (`REDIS_URL`) or starts a thread.
+- **Auth**: `app_jwt` (RS256, `iat` −60 s, 10 min); `installation_token` caches per installation until 5 min before
+  `expires_at` (parsed as UTC). The token goes into `fetch.token_override` (a `ContextVar`) for the job, so
+  `resolve_commit`, `fetch_pr` and the authenticated tarball download use it, and it's reset in `finally`.
+- **Job** `process_run`: create or edit the PR's comment ("Analysing…", reusing the latest stored `comment_id`) →
+  `fetch_pr(use_cache=False)`; stop as `superseded` if the head moved → `registry.start(index_url, background=False)`,
+  waiting up to `BOT_INDEX_WAIT_SECONDS` if another job is indexing the same commit → `impact.analyse` →
+  `add_review` (if `BOT_AI_REVIEW`) → `render_comment` → edit the comment. Errors set `status=error` and replace
+  "Analysing…" with a failure note. Outcomes counted in `amc_bot_runs_total{result}`.
+- **Comment**: marker `<!-- ask-my-codebase:impact -->`; risk table (tests listed separately), likely broken,
+  affected/tests/AI review in `<details>`, link to the full report; shortened above 60,000 characters (GitHub's
+  limit is 65,536). Untrusted text: paths/names go through `_code()` (no backticks, no newlines); AI text through
+  `sanitize_ai()` (HTML escaped, images/links/URLs removed, `@` followed by a zero-width space).
+- **Setup** `amc-bot-setup`: binds 127.0.0.1, serves a form that posts the manifest (contents read, pull requests
+  write, metadata read; event `pull_request`) to GitHub with a random `state`; the callback checks `state`, converts
+  the one-time code (`POST /app-manifests/{code}/conversions`) and writes `github-app.pem` / `github-app.env` with
+  mode 0600 (created private via `os.open`), optionally appending missing keys to `.env`.
+- **Data**: `bot_runs` (migration `da6daceed346`): installation, repo, PR, head commit, status, detail, comment id,
+  summary; `GET /api/github/runs` lists non-skipped runs.
+
 ## 11. HTTP API (`api.py`)
 
 | Method & path | Body / params | Rate limit | Returns |

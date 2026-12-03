@@ -234,7 +234,7 @@ def test_risk_flags_public_untested_code(idx):
 def test_review_uses_facts_and_degrades_without_ai(idx, monkeypatch):
     seen = {}
 
-    def fake(msgs, max_tokens=0, json_mode=False):
+    def fake(msgs, max_tokens=0, json_mode=False, **kw):
         seen["facts"] = msgs[1]["content"]
         return "**What changed** ..."
 

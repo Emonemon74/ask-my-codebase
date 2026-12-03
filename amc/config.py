@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     auto_migrate: bool = True  # run database migrations when the API starts
     preload_model: bool = True  # load the embedding model at startup (background) instead of on the first question
 
+    # GitHub App for the PR bot (comments the impact of every pull request). Create it at
+    # github.com/settings/apps/new; webhook URL: PUBLIC_URL + /api/github/webhook. See docs/BOT.md.
+    github_app_id: str = ""
+    github_app_private_key: str = ""  # PEM text (\n escapes allowed), or use the path below
+    github_app_private_key_path: str = ""
+    github_webhook_secret: str = ""
+    bot_review_drafts: bool = False  # also analyse draft PRs
+    bot_ai_review: bool = True  # add the AI-written review section (the lists never depend on it)
+    bot_index_wait_seconds: int = 1200  # how long a bot job waits if the same commit is being indexed elsewhere
+
     # Optional: raises GitHub's API limit from 60 to 5000 requests/hour.
     github_token: str = ""
 

@@ -36,6 +36,8 @@ INDEX_PIECES = Histogram(
 )
 
 REVIEWS = Counter("amc_impact_reviews_total", "Change-impact analyses", ["source"])  # pr | diff
+BOT_RUNS = Counter("amc_bot_runs_total", "PR-bot analyses by result", ["result"])  # done | error | superseded
+BOT_EVENTS = Counter("amc_bot_webhooks_total", "GitHub App webhooks by event and response", ["event", "status"])
 
 REPOS_ON_DISK = Gauge("amc_repos_indexed", "Indexed repos on disk")
 QUEUE_DEPTH = Gauge("amc_index_queue_depth", "Indexing jobs waiting in the Redis queue (-1 without Redis)")

@@ -36,6 +36,7 @@ Generic chat-with-code tools answer (1) loosely and can't answer (2) or (3) with
 | Scripts / other apps | REST + Server-Sent Events API (`amc/api.py`) | search, ask, impact as JSON |
 | AI coding assistants | MCP server over stdio (`amc/mcp_server.py`) | `search_code`, `who_calls`, `change_impact`, `get_file` … the assistant's own model writes the answer |
 | Terminal users | CLI **(planned)** | `amc index .`, `amc ask`, `amc impact --base main` |
+| Teams on GitHub | **PR bot** (GitHub App, `amc/bot.py`) | every pull request gets an impact comment, edited on each push |
 
 ## 4. System context
 

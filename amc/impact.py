@@ -391,10 +391,11 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
 # ------------------------------------------------------------------ AI review (explains, never decides)
 REVIEW_SYSTEM = """You review a code change for a developer. Use ONLY the facts and diff given.
 Never invent callers, files or tests. If the facts are empty, say the change touches no analysed functions.
-Write Markdown with exactly three short sections:
-**What changed** (2 sentences), **What could break** (bullets naming the affected functions and why),
-**What to test** (bullets: the listed tests; add a manual check only when no test reaches a changed function).
-Mention uncertainty when a list says `confident: false`. Be concise."""
+Write Markdown with exactly three short sections, at most about 170 words in total:
+**What changed** (2 sentences), **What could break** (at most 4 bullets naming the affected functions and why),
+**What to test** (the test list is shown separately, so don't repeat it: name at most 2 checks the listed tests
+probably don't cover, or say the listed tests cover it).
+Mention uncertainty when a list says `confident: false`."""
 
 
 def _facts_for_ai(result: dict) -> str:
@@ -444,7 +445,11 @@ def add_review(result: dict, diff_text: str) -> dict:
         },
     ]
     try:
-        result["review"] = llm.chat(msgs, max_tokens=900)
+        info: dict = {}
+        review = llm.chat(msgs, max_tokens=1200, info=info)
+        if info.get("finish_reason") == "length":  # hit the limit mid-sentence: say so instead of ending abruptly
+            review = review.rstrip() + " …"
+        result["review"] = review
     except llm.LLMUnavailable as e:
         result["notice"] = str(e).replace("search results", "the lists above")
     return result
@@ -472,13 +477,13 @@ PR_CACHE_SECONDS = 600
 PR_CACHE_MAX = 64
 
 
-def fetch_pr(url: str) -> PullRequest:
+def fetch_pr(url: str, use_cache: bool = True) -> PullRequest:
     m = PR_URL.match(url.strip())
     if not m:
         raise FetchError("Please paste a pull request link, like https://github.com/owner/repo/pull/123")
     owner, repo, number = m.group(1), m.group(2), int(m.group(3))
     key = f"{owner}/{repo}#{number}".lower()
-    if key in _pr_cache and time.time() - _pr_cache[key][0] < PR_CACHE_SECONDS:
+    if use_cache and key in _pr_cache and time.time() - _pr_cache[key][0] < PR_CACHE_SECONDS:
         _pr_cache.move_to_end(key)
         return _pr_cache[key][1]
     base = f"https://api.github.com/repos/{owner}/{repo}/pulls/{number}"

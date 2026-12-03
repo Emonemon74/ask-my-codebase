@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import auth, callgraph, db, history, impact, llm, metrics, overview
+from . import auth, bot, callgraph, db, githubapp, history, impact, llm, metrics, overview
 from .auth import current_user
 from .config import settings
 from .db import User
@@ -39,6 +40,7 @@ app.middleware("http")(metrics.middleware)
 app.include_router(auth.router)
 app.include_router(history.router)
 registry = Registry()
+bot.set_registry_provider(lambda: registry)  # bot jobs run in this process when there are no Redis workers
 WEB = Path(__file__).parent / "web"
 
 # Small per-visitor limits so a public demo can't burn the free AI quota or the CPU.
@@ -136,6 +138,39 @@ if settings.metrics_enabled:
     @app.get("/metrics", include_in_schema=False)
     def prometheus_metrics():
         return metrics.metrics_response(registry)
+
+
+@app.post("/api/github/webhook")
+async def github_webhook(request: Request):
+    """GitHub App webhook. Only requests signed with the webhook secret are processed."""
+    if not githubapp.configured():
+        metrics.BOT_EVENTS.labels("unverified", "503").inc()
+        raise HTTPException(503, "The GitHub App isn't configured on this server.")
+    body = await request.body()
+    if not githubapp.verify_signature(body, request.headers.get("X-Hub-Signature-256")):
+        # Count it, but never under the request's own event header: anyone can send any value there, and
+        # unbounded label values would grow Prometheus without limit.
+        metrics.BOT_EVENTS.labels("unverified", "401").inc()
+        raise HTTPException(401, "Invalid signature.")
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        raise HTTPException(400, "Body is not JSON.") from None
+    event = request.headers.get("X-GitHub-Event", "")
+    status, out = await run_in_threadpool(bot.handle_event, event, payload)
+    metrics.BOT_EVENTS.labels(event or "none", str(status)).inc()
+    return JSONResponse(out, status_code=status)
+
+
+@app.get("/api/github/runs")
+def bot_runs(limit_: int = Query(20, alias="limit", ge=1, le=100), s=Depends(db.get_db)):
+    """Recent PR-bot activity (public repositories only, so nothing private is shown)."""
+    from sqlalchemy import select
+
+    from .db import BotRun
+
+    runs = s.scalars(select(BotRun).where(BotRun.status != "skipped").order_by(BotRun.id.desc()).limit(limit_))
+    return {"configured": githubapp.configured(), "runs": [r.view() for r in runs]}
 
 
 @app.get("/api/repos")
