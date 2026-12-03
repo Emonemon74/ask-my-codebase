@@ -19,12 +19,34 @@ ROOT="$PWD"  # every process is started and stopped by this project's full path,
 API_PORT=8020
 WEB_PORT=3010
 
+stop_web() {
+  # Next renames its process ("next-server"), so a name pattern can miss it: also stop whatever listens on the
+  # web port, but only if that process runs from this project's web folder.
+  pkill -f "$ROOT/web/node_modules/.bin/next dev -p $WEB_PORT" 2>/dev/null || true
+  pkill -f "$ROOT/web/.next/standalone/server.js" 2>/dev/null || true
+  for pid in $(lsof -tiTCP:"$WEB_PORT" -sTCP:LISTEN 2>/dev/null); do
+    case "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in
+      "$ROOT/web"*) kill "$pid" 2>/dev/null || true ;;
+      *) echo "Port $WEB_PORT is used by another program (pid $pid); not touching it." >&2; exit 1 ;;
+    esac
+  done
+  for _ in $(seq 1 10); do lsof -tiTCP:"$WEB_PORT" -sTCP:LISTEN >/dev/null 2>&1 || return 0; sleep 1; done
+  echo "The web port $WEB_PORT is still busy." >&2
+  exit 1
+}
+
+web_running() {
+  local pid
+  pid=$(lsof -tiTCP:"$WEB_PORT" -sTCP:LISTEN 2>/dev/null | head -1)
+  [ -n "$pid" ] && case "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$ROOT/web"*) return 0 ;; esac
+  return 1
+}
+
 stop_all() {
   pkill -f "cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$WEB_PORT" 2>/dev/null || true
   pkill -f "uvicorn amc.api:app --port $API_PORT" 2>/dev/null || true
   pkill -f "$ROOT/.venv/bin/amc-worker" 2>/dev/null || true
-  pkill -f "$ROOT/web/node_modules/.bin/next dev -p $WEB_PORT" 2>/dev/null || true
-  pkill -f "$ROOT/web/.next/standalone/server.js" 2>/dev/null || true
+  stop_web
   sleep 1
 }
 
@@ -45,7 +67,7 @@ build_web() {
 start_app() {  # url: (re)start API, worker and web; the tunnel is left alone
   pkill -f "uvicorn amc.api:app --port $API_PORT" 2>/dev/null || true
   pkill -f "$ROOT/.venv/bin/amc-worker" 2>/dev/null || true
-  pkill -f "$ROOT/web/.next/standalone/server.js" 2>/dev/null || true
+  stop_web
   sleep 1
   # PUBLIC_URL: links in bot comments and the GitHub login callback. TRUSTED_PROXIES=1: Cloudflare appends the
   # visitor's real IP as the last X-Forwarded-For entry (measured), so rate limits use it and fakes are ignored.
@@ -54,8 +76,10 @@ start_app() {  # url: (re)start API, worker and web; the tunnel is left alone
   nohup uv run uvicorn amc.api:app --port "$API_PORT" >"$RUN/api.log" 2>&1 &
   nohup "$ROOT/.venv/bin/amc-worker" >"$RUN/worker.log" 2>&1 &
   wait_for "http://127.0.0.1:$API_PORT/api/readyz" 90
+  # server.js changes into its own folder (process.chdir), so its working directory is under $ROOT/web
   HOSTNAME=127.0.0.1 PORT=$WEB_PORT nohup node "$ROOT/web/.next/standalone/server.js" >"$RUN/web.log" 2>&1 &
   wait_for "http://127.0.0.1:$WEB_PORT/" 30
+  web_running || { echo "The web server didn't start; see $RUN/web.log" >&2; exit 1; }
 }
 
 case "${1:-}" in
@@ -105,9 +129,10 @@ stop)
   ;;
 status)
   [ -f "$RUN/url" ] && echo "link:    $(cat "$RUN/url")"
-  for p in "cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$WEB_PORT" "uvicorn amc.api:app --port $API_PORT" "$ROOT/.venv/bin/amc-worker" "$ROOT/web/.next/standalone/server.js"; do
+  for p in "cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$WEB_PORT" "uvicorn amc.api:app --port $API_PORT" "$ROOT/.venv/bin/amc-worker"; do
     if pgrep -f "$p" >/dev/null; then echo "running: $p"; else echo "STOPPED: $p"; fi
   done
+  if web_running; then echo "running: web on port $WEB_PORT"; else echo "STOPPED: web on port $WEB_PORT"; fi
   curl -s "http://127.0.0.1:$API_PORT/api/readyz" && echo
   ;;
 *)
