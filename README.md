@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 255](https://img.shields.io/badge/tests-255-brightgreen)
+![Tests: 259](https://img.shields.io/badge/tests-259-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -43,7 +43,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **255 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **259 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -104,6 +104,11 @@ functions were invisible, Go `x.Reset()` calls were linked to the wrong `Reset`,
 Answers cite well: on 14 held-out questions, 96% of claims carry a citation and 91% of cited claims are supported
 by the excerpt they cite (judged by a different model, 10/10 spot-checked by hand).
 Full tables, method and caveats: [`eval/README.md`](eval/README.md).
+
+**Graph-RAG (measured: not proven).** Giving the answer's last 2 places to callers/callees of the top hits raised
+dev multi-hop all@8 from 29% to 71%, but on the 7 held-out multi-hop questions it went from 71% to 43%: it pushed out
+pieces that were already there. It stays an option (`GRAPH_EXPAND`), off by default, until a larger held-out set
+says otherwise ([details](eval/README.md#graph-rag-expanding-results-along-the-call-graph-dec-3-2026)).
 
 ## Repo tour ("Explain this repo")
 
@@ -395,7 +400,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 255 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 259 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

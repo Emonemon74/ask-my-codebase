@@ -104,6 +104,36 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## Graph-RAG: expanding results along the call graph (Dec 3, 2026)
+
+Multi-hop questions need a function *and* one it calls, and a single search often ranks only one of them (dev
+multi-hop all@8 = 29%). `retrieval.expand_with_graph`: the top 3 hits lend their direct callers/callees (confident
+links only) to the answer's last 2 places; a first-stage hit the graph also points to is never pushed out. The k
+answer pieces stay 8, so the prompt doesn't grow. Compared with `baseline8`, the same search at the app's k=8.
+
+| split | config | R@1 | R@5 | all@8 | cover@8 | single-hop answers that lost their piece |
+|---|---|---|---|---|---|---|
+| dev (66 + 14) | baseline8 | 44% | 79% | 29% | 57% | |
+| dev | graph=3:0.9:2 | 44% | 79% | **71%** | 79% | 1 of 66 |
+| test (33 + 7), held out | baseline8 | 36% | 76% | 71% | 86% | |
+| test, **first run** | graph=3:0.9:2 (before the protection rule) | 36% | 76% | **43%** | 71% | 1 of 33 |
+| test, *after a fix found on test* | graph=3:0.9:2 | 36% | 76% | 57% | 79% | 0 of 33 |
+
+**Verdict: not proven, so off by default** (`GRAPH_EXPAND=0`; enable with `GRAPH_EXPAND=3 GRAPH_SLOTS=2`). The big dev
+gain did not hold on the held-out questions, whose baseline was already 71%: there the expansion pushed out pieces
+that were already in the last places. Looking at those losses led to the "never push out a hit the graph also points
+to" rule; it is sound on its own, but because it came from test errors, the third row no longer counts as held out.
+7 multi-hop test questions can't settle it either way; more multi-hop questions (drafted with `make_questions.py`
+and reviewed by hand, a new held-out set) would.
+
+Two measurement problems this found: graph configs must be scored at k=8, the size an answer uses (the eval used
+k=10, so "the last places" were 9-10, outside all@8); and the search's candidate pool is `max(50, 6k)`, so the
+baseline itself differs between k=8 and k=10 (R@5 79% vs 77% on dev), hence the separate `baseline8`.
+
+```bash
+uv run python eval/run_eval.py --split dev --offline --configs baseline8,graph=3:0.9:2
+```
+
 ## Signature-change detection (Dec 3, 2026)
 
 `eval/signature_history.py` replays real history: every first-parent commit (up to 400) that changed a Python `def`

@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     rerank_model: str = ""  # e.g. "Xenova/ms-marco-MiniLM-L-6-v2"; empty = no reranking
     rerank_top: int = 15  # how many first-stage results the reranker re-scores
     rerank_fuse: bool = False  # blend the reranker's order with the first-stage order instead of replacing it
+    # Graph-RAG (measured in eval/README.md): callers/callees of the top N hits compete for the k slots; 0 = off.
+    graph_expand: int = 0
+    graph_decay: float = 0.8  # an expanded piece scores this fraction of the hit that brought it in
+    graph_slots: int = 0  # >0: keep the top k - N first-stage hits and give expansions the last N places
     max_repos: int = 40  # oldest indexed repos are deleted beyond this (keeps a public server's disk bounded)
     max_loaded_indexes: int = 4  # indexes kept in RAM at once; the rest reload from disk on demand
     max_parallel_jobs: int = 1  # per process: indexing is CPU/RAM heavy; others wait in a queue

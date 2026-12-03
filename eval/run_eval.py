@@ -28,6 +28,7 @@ from amc.retrieval import retrieve
 
 HERE = Path(__file__).parent
 K = 10
+ANSWER_K = 8  # pieces an answer is built from (api.AskReq.k)
 RERANKERS = {
     "minilm6": "Xenova/ms-marco-MiniLM-L-6-v2",
     "minilm12": "Xenova/ms-marco-MiniLM-L-12-v2",
@@ -39,8 +40,19 @@ RERANKERS = {
 
 
 def parse_config(spec: str) -> dict:
-    """baseline | rewrite | rerank[=model[:N[:fuse]]] | both[=model[:N[:fuse]]]"""
+    """baseline | rewrite | rerank[=model[:N[:fuse]]] | both[=model[:N[:fuse]]] | graph[=seeds[:decay[:slots]]]"""
     name, _, arg = spec.partition("=")
+    if name == "baseline8":  # the baseline at the app's answer size: the fair comparison for graph configs
+        return {**parse_config("baseline"), "name": spec, "k": ANSWER_K}
+    if name == "graph":  # Graph-RAG on top of the baseline search
+        seeds, _, rest = (arg or "3").partition(":")
+        decay, _, slots = rest.partition(":")
+        return {"name": spec, "rewrite": False, "rerank_model": "", "rerank_top": 15, "rerank_fuse": False,
+                "graph_expand": int(seeds), "graph_decay": float(decay or 0.8), "graph_slots": int(slots or 0),
+                # it fills the last places of what an answer sees (8 pieces, as in the app); with k=10 those places
+                # would be 9-10, outside every metric except MRR@10. The search's candidate pool depends on k, so
+                # compare against `baseline8`, not `baseline`.
+                "k": ANSWER_K}  # fmt: skip
     model, _, rest = (arg or "minilm6").partition(":")
     top, _, mode = rest.partition(":")
     if name not in ("baseline", "rewrite", "rerank", "both"):
@@ -51,6 +63,10 @@ def parse_config(spec: str) -> dict:
         "rerank_model": RERANKERS.get(model, model) if name in ("rerank", "both") else "",
         "rerank_top": int(top or 15),
         "rerank_fuse": mode == "fuse",
+        "graph_expand": 0,
+        "graph_decay": 0.8,
+        "graph_slots": 0,
+        "k": K,
     }
 
 
@@ -114,11 +130,14 @@ def run(questions: list[dict], cfg: dict, reg: Registry, repos_cfg: dict, allow_
         res = retrieve(
             idx,
             q["question"],
-            k=K,
+            k=cfg["k"],
             rewrite=cfg["rewrite"],
             rerank_model=cfg["rerank_model"],
             rerank_top=cfg["rerank_top"],
             rerank_fuse=cfg["rerank_fuse"],
+            graph_expand=cfg["graph_expand"],
+            graph_decay=cfg["graph_decay"],
+            graph_slots=cfg["graph_slots"],
             allow_llm=allow_llm,
         )
         wall = (time.perf_counter() - t) * 1000

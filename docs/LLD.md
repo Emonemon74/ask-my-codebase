@@ -12,7 +12,7 @@
 | `chunker.py` | split files into pieces (tree-sitter / markdown / line windows) | — |
 | `index.py` | embeddings, FAISS, BM25, hybrid search, save/load | chunker, config |
 | `registry.py` | index jobs, queue, on-disk catalogue, LRU of loaded indexes, eviction | fetch, chunker, index |
-| `retrieval.py` | one retrieval pipeline: search [+ rewrite] [+ rerank] | index, rewrite, rerank |
+| `retrieval.py` | one retrieval pipeline: search [+ rewrite] [+ rerank] [+ graph expansion] | index, rewrite, rerank |
 | `rewrite.py` / `rerank.py` | optional query rewriting (LLM) / cross-encoder reranking | llm / fastembed |
 | `llm.py` | prompts, chat + streaming, model fallback, token pacing, citations | config, index |
 | `callgraph.py` | definitions + calls → graph; resolution rules; describe/impact | chunker (parsers) |
@@ -196,6 +196,12 @@ stateDiagram-v2
 **Callers:** `/api/ask`, `/api/ask/stream`, `/api/search` (hybrid mode) and MCP `search_code` all call `retrieve()`, so `REWRITE_QUERIES` / `RERANK_MODEL` apply everywhere (`retrieve` also takes `path_prefix`). `/api/search` with `mode=dense|keyword` queries one side of the index directly, as a diagnostic.
 
 ---
+
+- **Graph expansion** (`expand_with_graph`, off by default: `GRAPH_EXPAND` seeds, `GRAPH_SLOTS` places,
+  `GRAPH_DECAY`): the top seeds' direct callers/callees over confident edges (not ambiguous/override; tests only when
+  the question mentions tests) become candidates at `decay` x the seed's score. Slot mode keeps the top k - slots
+  hits; the reserved places go first to remaining hits the graph also points to, then to the best expansions, then
+  to the remaining hits. Score mode merges by score. Measured as not proven on held-out data (eval/README.md).
 
 ## 7. LLM layer (`llm.py`)
 

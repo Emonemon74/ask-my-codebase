@@ -208,6 +208,11 @@ Keep whatever wins, and write up what didn't.
 
 ---
 
+### 4.5 Graph-RAG (measured: not proven)
+Done Dec 3, 2026 as an option, off by default: dev multi-hop all@8 29% -> 71%, held-out test 71% -> 43% (57% after a
+fix found on test). Needs a larger, new held-out multi-hop set before it can be the default. Details in
+[`eval/README.md`](../eval/README.md#graph-rag-expanding-results-along-the-call-graph-dec-3-2026).
+
 ## Phase 5 — Agentic answering (multi-step)
 
 **Why:** "How does a request go from login to the database?" needs: find the route → follow its calls → read

@@ -2,11 +2,13 @@
 use exactly the same pipeline:
 
     search(question) [+ search(rewritten question) fused by RRF] [-> cross-encoder rerank of the top N]
+                     [-> graph expansion: callers/callees of the top hits compete for the k slots]
 """
 
 import time
 from dataclasses import dataclass, field
 
+from . import callgraph
 from . import rerank as rerank_mod
 from . import rewrite as rewrite_mod
 from .config import settings
@@ -33,12 +35,18 @@ def retrieve(
     rerank_fuse: bool | None = None,
     allow_llm: bool = True,
     path_prefix: str | None = None,
+    graph_expand: int | None = None,
+    graph_decay: float | None = None,
+    graph_slots: int | None = None,
 ) -> Retrieval:
     """Pass `rewrite`, `rerank_model`, `rerank_top` to override the settings (the evaluation does)."""
     rewrite = settings.rewrite_queries if rewrite is None else rewrite
     rerank_model = settings.rerank_model if rerank_model is None else rerank_model
     rerank_top = settings.rerank_top if rerank_top is None else rerank_top
     rerank_fuse = settings.rerank_fuse if rerank_fuse is None else rerank_fuse
+    graph_expand = settings.graph_expand if graph_expand is None else graph_expand
+    graph_decay = settings.graph_decay if graph_decay is None else graph_decay
+    graph_slots = settings.graph_slots if graph_slots is None else graph_slots
     ms: dict[str, float] = {}
     pool = max(k, POOL if (rewrite or rerank_model) else k)
 
@@ -61,7 +69,62 @@ def retrieve(
         hits = rerank_mod.rerank(question, hits, rerank_model, rerank_top, fuse=rerank_fuse)
         ms["rerank"] = (time.perf_counter() - t) * 1000
 
+    if graph_expand > 0:
+        t = time.perf_counter()
+        hits = expand_with_graph(idx, hits, k, graph_expand, graph_decay, question, graph_slots)
+        ms["graph"] = (time.perf_counter() - t) * 1000
+
     return Retrieval(hits[:k], ms, rewritten)
+
+
+def expand_with_graph(
+    idx: RepoIndex, hits: list[Hit], k: int, seeds: int, decay: float, question: str = "", slots: int = 0
+) -> list[Hit]:
+    """Graph-RAG: an answer often needs a function AND what it calls (or what calls it), and one search rarely ranks
+    both. Each of the top `seeds` hits lends its direct callers and callees (confident links only) a score of
+    `decay` x its own. With `slots` = 0 they compete with the first-stage hits on score; with `slots` = r the top
+    k - r first-stage hits are kept as they are and the best expansions take (up to) the last r places. Either way
+    the k slots stay k, so the prompt size doesn't change. Test code is only added when the question mentions tests
+    (like the first stage, which demotes it)."""
+    graph = callgraph.get_graph(idx)
+    chunk_of = {(c.path, c.name): c for c in idx.chunks if c.name}
+    node_of = {(n.path, n.name): n for n in graph.nodes if n.kind != "module"}
+    want_tests = "test" in question.lower()
+    have = {id(h.chunk) for h in hits}
+    extra: dict[int, Hit] = {}
+    backed: set[int] = set()  # first-stage hits that a seed's links also point to: search AND graph agree
+    for h in hits[:seeds]:
+        node = node_of.get((h.chunk.path, h.chunk.name))
+        if node is None:
+            continue
+        edges = [(e.dst, e) for e in graph.callees_of.get(node.id, [])] + [
+            (e.src, e) for e in graph.callers_of.get(node.id, [])
+        ]
+        for other, e in edges:
+            if e.how in ("ambiguous", "override") or e.how.endswith("/ambiguous"):
+                continue
+            nb = graph.nodes[other]
+            if nb.kind == "module" or (nb.is_test and not want_tests):
+                continue
+            chunk = chunk_of.get((nb.path, nb.name))
+            if chunk is None:
+                continue
+            if id(chunk) in have:
+                backed.add(id(chunk))
+                continue
+            score = h.score * decay
+            if id(chunk) not in extra or extra[id(chunk)].score < score:
+                extra[id(chunk)] = Hit(chunk, score, None, None)
+    if slots > 0:
+        keep = hits[: max(0, k - slots)]
+        # The reserved places go first to first-stage hits the graph also points to (they were found twice and must
+        # not be pushed out by weaker neighbours), then to the best expansions, then to the remaining hits.
+        tail = hits[len(keep) :]
+        protected = [h for h in tail if id(h.chunk) in backed]
+        added = sorted(extra.values(), key=lambda x: -x.score)
+        rest = [h for h in tail if id(h.chunk) not in backed]
+        return keep + (protected + added)[:slots] + rest
+    return sorted([*hits, *extra.values()], key=lambda x: -x.score)[: max(k, len(hits))]
 
 
 def _fuse(rankings: list[list[Hit]], limit: int) -> list[Hit]:
