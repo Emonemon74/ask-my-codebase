@@ -1,90 +1,51 @@
 # Ask My Codebase
 
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
+![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+![Tests: 212](https://img.shields.io/badge/tests-212-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Paste a public GitHub repo, ask questions about its code in plain English, and get answers that link to the exact file and lines. The same search is available to Claude Code, Cursor and other AI assistants as an **MCP server**.
+**Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
 
-> *"Where is the logged-in user checked for API requests?"*
-> → `backend/app/api/deps.py` → `get_current_user` (lines 30–46), with the code and a GitHub link.
+Paste a public repo and get a guided tour, answers in plain English that cite the exact lines, an interactive call
+graph, and a change-impact review for any pull request: which functions it changes, which callers could break, and
+the exact tests to run. A GitHub App posts that review on every PR automatically, and an MCP server gives Claude Code
+and Cursor the same search.
 
-## Repo tour ("Explain this repo")
+**The design rule: static analysis produces the facts, the LLM only explains them.** Callers, affected code and
+tests come from a call graph built with tree-sitter, never from the model, so they can't be made up.
 
-Pick a repo and it first shows a one-page tour: what the project does, its stack, main parts, how it works end to end, **the 5 files to read first**, and suggested questions you can click.
+![Home page with indexed repos](docs/images/home.jpg)
 
-- **Facts first, without AI (~0.05 s):** README, folder layout, dependency manifests, entry points, and a ranking of files by how many *other source files* use the functions/classes they define. Docs and tests don't count as users, plain-word names like `encrypt` are ignored (they match ordinary words), and UI-kit folders are down-weighted.
-- **One AI call (~3 s)** turns the facts into the tour (JSON mode).
-- **Every path the AI names is checked against the real repo; invented ones are dropped** (e.g. it dropped 1 made-up path on `pallets/itsdangerous`). Tours are cached per commit; if the AI is down you get a basic map from the facts and it retries next time.
-- Also exposed to Claude Code/Cursor as the MCP tool `repo_overview`.
+## What it does
 
-## Call graph ("who calls this? what breaks if I change it?")
-
-Every function, method and class is a node; every call is an edge with the file and line it happens on. Click **Who calls this?** on any source, or ask *"What would break if I change `derive_master_key`?"*. The AI then gets the call-graph facts with the code, and the answer shows a diagram: callers → function → what it calls, plus how many definitions (and files) could be affected up to 3 call levels away, with tests counted separately.
-
-Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). A call's name is matched to a definition in this order: `self.x()` → same class; same file; a file this file **imports** (incl. multi-line imports and `dropdown-menu`-style file names); the only definition with that name; else up to 3 marked *ambiguous*. Functions passed as arguments count as uses (`Depends(get_current_user)`, `onClick={handleDone}`, base classes).
-
-**Precision first: a wrong edge is worse than a missing one.** Each rule below came from reading random samples of edges on 3 repos and finding a wrong one:
-
-| Wrong edge seen | Rule added |
+| | |
 |---|---|
-| Python `Field(...)` (from `sqlmodel`) linked to a TypeScript `Field` | calls never cross language families |
-| `emails.message.Message()` linked to the project's own `Message` model | names imported from, or called on, a module that isn't in the repo are libraries, not ours |
-| GUI code linked into a fake class in a test file | real code never resolves to test files |
-| local variable `secret_key` passed as an argument linked to method `Signer.secret_key` | "passed as argument" edges only point at functions/classes |
-| `super().__init__()` linked to an unrelated class's `__init__` | dunder methods are skipped |
-| `items.append()`, `.get()`, `print()` | plain-word method calls on other objects and very common names are skipped |
+| **Repo tour** | What the project does, its main parts, how it works, the 5 files to read first ([details](#repo-tour-explain-this-repo)) |
+| **Cited Q&A** | Hybrid search (FAISS + BM25) over code split by tree-sitter; the first words arrive in about 1.5 s and every claim links to the exact lines ([details](#streaming-answers)) |
+| **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
+| **PR impact** | Changed functions with risk, likely broken calls, affected callers, runnable tests, docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
+| **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
+| **MCP server** | `search_code`, `who_calls`, `change_impact` and more for Claude Code / Cursor ([details](#use-it-from-claude-code-mcp)) |
+| **Accounts** | Sign in with GitHub, saved conversations and reviews, share links ([details](#accounts-history-and-share-links)) |
 
-After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
+## Engineering highlights
 
-## Does query rewriting or a reranker help? (measured: no)
-
-120 questions over 5 repos in 4 languages (Python, TypeScript, JavaScript, Go), split into a dev half for every
-choice and a held-out test half run once. On dev, the code-aware `jina-reranker-v2` looked significantly better
-(+4.4% R@5), but on the held-out half it added nothing while costing ~2.2 s per question; query rewriting and a
-small MiniLM reranker were within noise. **So the default stays the 6 ms FAISS + BM25 search**; both options remain
-as settings. Building this eval also found and fixed three real bugs (JavaScript `res.json = function () {}`
-functions were invisible, Go `x.Reset()` calls were linked to the wrong `Reset`, inflated latency numbers).
-Answers cite well: on 14 held-out questions, 96% of claims carry a citation and 91% of cited claims are supported
-by the excerpt they cite (judged by a different model, 10/10 spot-checked by hand).
-Full tables, method and caveats: [`eval/README.md`](eval/README.md).
-
-## PR bot: impact comments on every pull request
-
-Install the GitHub App and each PR gets one comment, edited on every push: changed functions with risk, **likely
-broken calls** (deleted functions still called elsewhere), callers that could be affected, the exact test command,
-and a sanitised AI review. Webhooks are HMAC-verified; each (repo, PR, commit) is analysed once; jobs run on the
-Redis workers; private repos are skipped until access control exists. Create the App in one click with
-`uv run amc-bot-setup --webhook-url https://<domain>/api/github/webhook` (GitHub's manifest flow). Design, security
-notes and setup: [`docs/BOT.md`](docs/BOT.md). Tested on a real PR (`pallets/itsdangerous#378`, ~3 s).
-
-## Change impact ("what will this PR break? which tests should I run?")
-
-Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_impact`) and get, from the call graph:
-
-1. **Changed functions**: diff lines mapped to the *smallest* function/method that contains them, each with a risk level and the reasons (callers, used from other folders, no test reaches it, public entry point such as a route or `export`).
-2. **Could be affected**: callers up to 3 levels away, nearest first, with the path that reaches them. Links that are guesses (ambiguous names, possible overrides) are marked *uncertain*.
-3. **Tests to run** as commands (`pytest path::Class::test`; the file for jest/vitest).
-4. A short **AI review** (what changed / what could break / what to test) written *from those facts*; the lists never come from the AI. Without an AI key you still get everything else.
-
-Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
-
-### Hand-checked on real merged PRs
-
-[`pallets/itsdangerous`](https://github.com/pallets/itsdangerous) PRs #406, #378, #377, #373, #371, each indexed at the PR's head commit. For every changed function I compared the files the tool says call it with a plain `git grep -w` of the code at that commit (imports, comments and the definition line excluded; generic names like `loads`/`sign` left out because text search can't tell them apart):
-
-| | recall | precision |
-|---|---|---|
-| first version | 83% (34/41) | 100% (34/34) |
-| + inheritance (`self.x()` in a subclass, `super().x()`, overrides) | **90%** (37/41) | **100%** (37/37) |
-
-All 7 original misses were inheritance: `serializer.py` calls `self.iter_unsigners()`, but `TimedSerializer` overrides it. The 4 that remain are mixins calling `super().load_payload()`, where the target depends on Python's runtime method resolution order, which name-based analysis can't see. 22 changed functions over 5 PRs is a small sample, so read these as directional. The *tests to run* lists were spot-checked (e.g. #378 returns the 12 signer/serializer tests that exercise `Signer`) but I did not enumerate a ground truth for them.
-
-## Streaming answers
-
-Answers stream word by word over Server-Sent Events (`POST /api/ask/stream`). Sources and the call graph are sent **first**, before the AI starts writing, so there's something useful on screen within about half a second. Measured on THEncrypterX through Groq: sources at ~0.55 s, first words at ~1.5–1.6 s, full answer at ~2.9–3.3 s (vs. a blank wait for the whole answer before). When the free tier is slow (I've seen 14–18 s full answers), the gap is much bigger.
-
-- If the AI fails before the first word you get the sources plus a notice; if the connection drops mid-answer, the partial answer is kept and marked as cut off.
-- The upstream stream is closed if the browser goes away, so no tokens are wasted.
-- The page repaints at most once per animation frame and temporarily closes an unfinished ```` ``` ```` block so half-written code renders cleanly.
+- **Measured, not assumed.** On 25 hand-written questions the first hybrid search scored *worse* than vector search
+  alone (68% vs 88% R@5); fixing the weighting brought it to 84% while keeping keyword search's win on identifier
+  questions. On 120 questions over 5 repos and 4 languages (85 of them LLM-drafted and reviewed by hand) with a
+  held-out split, a reranker that looked better on the dev half added nothing on the held-out half, so it was left
+  out. 96% of answer claims carry a citation and 91% of those are supported by the cited code ([eval](eval/README.md)).
+- **Precision rules from real mistakes.** Each call-graph rule came from finding a wrong edge in random samples; the
+  PR analysis was hand-checked on 5 merged PRs (90% recall, 100% precision), and the first live bot run led to
+  docs-only detection and runnable test ids.
+- **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
+  GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
+  Docker + Caddy, CI/CD to GHCR. **212 tests**, run on SQLite and Postgres.
+- **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
+  checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
+  start with a weak secret key.
 
 ## How it works
 
@@ -130,6 +91,103 @@ What the numbers changed:
 - Embedding only the first 700 characters of each piece (signature + docstring + start) roughly halved indexing time; BM25 still reads the full piece.
 
 Small question sets, so treat these as directional. Reproduce: `uv run python eval/run_modes.py` (add `--gold eval/fastapi_template_identifiers.jsonl` for the second table).
+
+## Does query rewriting or a reranker help? (measured: no)
+
+120 questions over 5 repos in 4 languages (Python, TypeScript, JavaScript, Go), split into a dev half for every
+choice and a held-out test half run once. On dev, the code-aware `jina-reranker-v2` looked significantly better
+(+4.4% R@5), but on the held-out half it added nothing while costing ~2.2 s per question; query rewriting and a
+small MiniLM reranker were within noise. **So the default stays the 6 ms FAISS + BM25 search**; both options remain
+as settings. Building this eval also found and fixed three real bugs (JavaScript `res.json = function () {}`
+functions were invisible, Go `x.Reset()` calls were linked to the wrong `Reset`, inflated latency numbers).
+Answers cite well: on 14 held-out questions, 96% of claims carry a citation and 91% of cited claims are supported
+by the excerpt they cite (judged by a different model, 10/10 spot-checked by hand).
+Full tables, method and caveats: [`eval/README.md`](eval/README.md).
+
+## Repo tour ("Explain this repo")
+
+Pick a repo and it first shows a one-page tour: what the project does, its stack, main parts, how it works end to end, **the 5 files to read first**, and suggested questions you can click.
+
+- **Facts first, without AI (~0.05 s):** README, folder layout, dependency manifests, entry points, and a ranking of files by how many *other source files* use the functions/classes they define. Docs and tests don't count as users, plain-word names like `encrypt` are ignored (they match ordinary words), and UI-kit folders are down-weighted.
+- **One AI call (~3 s)** turns the facts into the tour (JSON mode).
+- **Every path the AI names is checked against the real repo; invented ones are dropped** (e.g. it dropped 1 made-up path on `pallets/itsdangerous`). Tours are cached per commit; if the AI is down you get a basic map from the facts and it retries next time.
+- Also exposed to Claude Code/Cursor as the MCP tool `repo_overview`.
+
+![Repo tour of encode/starlette](docs/images/tour.jpg)
+
+## Streaming answers
+
+Answers stream word by word over Server-Sent Events (`POST /api/ask/stream`). Sources and the call graph are sent **first**, before the AI starts writing, so there's something useful on screen within about half a second. Measured on THEncrypterX through Groq: sources at ~0.55 s, first words at ~1.5–1.6 s, full answer at ~2.9–3.3 s (vs. a blank wait for the whole answer before). When the free tier is slow (I've seen 14–18 s full answers), the gap is much bigger.
+
+![A streamed answer with a step table and numbered citations](docs/images/answer.jpg)
+![Each citation links to the exact lines on GitHub; "Who calls this?" opens the call graph](docs/images/sources.jpg)
+
+- If the AI fails before the first word you get the sources plus a notice; if the connection drops mid-answer, the partial answer is kept and marked as cut off.
+- The upstream stream is closed if the browser goes away, so no tokens are wasted.
+- The page repaints at most once per animation frame and temporarily closes an unfinished ```` ``` ```` block so half-written code renders cleanly.
+
+## Call graph ("who calls this? what breaks if I change it?")
+
+Every function, method and class is a node; every call is an edge with the file and line it happens on. Click **Who calls this?** on any source, or ask *"What would break if I change `derive_master_key`?"*. The AI then gets the call-graph facts with the code, and the answer shows a diagram: callers → function → what it calls, plus how many definitions (and files) could be affected up to 3 call levels away, with tests counted separately.
+
+Built from tree-sitter parse trees (~0.03–0.2 s per repo, cached per commit). A call's name is matched to a definition in this order: `self.x()` → same class; same file; a file this file **imports** (incl. multi-line imports and `dropdown-menu`-style file names); the only definition with that name; else up to 3 marked *ambiguous*. Functions passed as arguments count as uses (`Depends(get_current_user)`, `onClick={handleDone}`, base classes).
+
+![Call-graph explorer: callers of encrypt_file on the left, what it calls on the right](docs/images/callgraph.jpg)
+
+**Precision first: a wrong edge is worse than a missing one.** Each rule below came from reading random samples of edges on 3 repos and finding a wrong one:
+
+| Wrong edge seen | Rule added |
+|---|---|
+| Python `Field(...)` (from `sqlmodel`) linked to a TypeScript `Field` | calls never cross language families |
+| `emails.message.Message()` linked to the project's own `Message` model | names imported from, or called on, a module that isn't in the repo are libraries, not ours |
+| GUI code linked into a fake class in a test file | real code never resolves to test files |
+| local variable `secret_key` passed as an argument linked to method `Signer.secret_key` | "passed as argument" edges only point at functions/classes |
+| `super().__init__()` linked to an unrelated class's `__init__` | dunder methods are skipped |
+| `items.append()`, `.get()`, `print()` | plain-word method calls on other objects and very common names are skipped |
+
+After these, a hand check of 33 random edges (fastapi template, THEncrypterX, itsdangerous) found 32 correct and 1 uncertain (a variable sharing a function's name). It's static, name-based analysis: dynamic dispatch, callbacks stored in dicts, and calls through aliases (e.g. `CurrentUser = Annotated[User, Depends(get_current_user)]` used as a type) aren't followed.
+
+## Change impact ("what will this PR break? which tests should I run?")
+
+Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_impact`) and get, from the call graph:
+
+1. **Changed functions**: diff lines mapped to the *smallest* function/method that contains them, each with a risk level and the reasons (callers, used from other folders, no test reaches it, public entry point such as a route or `export`).
+2. **Could be affected**: callers up to 3 levels away, nearest first, with the path that reaches them. Links that are guesses (ambiguous names, possible overrides) are marked *uncertain*.
+3. **Tests to run** as commands (`pytest path::Class::test`; the file for jest/vitest). A helper or fixture in a test
+   file (`_encrypt`, `signer`) isn't runnable by name, so its class or file is listed instead.
+4. **Docs-only changes are recognised**: the old file is rebuilt from the diff, and if a function's code is identical
+   once comments, docstrings and layout are removed, it's marked *docs only* and nothing spreads from it (no false
+   "affected" callers, no tests). Anything uncertain counts as a real change, so tests are never hidden by mistake.
+5. A short **AI review** (what changed / what could break / what to test) written *from those facts*; the lists never come from the AI. Without an AI key you still get everything else.
+
+![PR review: summary and AI review](docs/images/review.jpg)
+![PR review: changed functions with risk, affected callers, tests to run](docs/images/review-lists.jpg)
+
+Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
+
+### Hand-checked on real merged PRs
+
+[`pallets/itsdangerous`](https://github.com/pallets/itsdangerous) PRs #406, #378, #377, #373, #371, each indexed at the PR's head commit. For every changed function I compared the files the tool says call it with a plain `git grep -w` of the code at that commit (imports, comments and the definition line excluded; generic names like `loads`/`sign` left out because text search can't tell them apart):
+
+| | recall | precision |
+|---|---|---|
+| first version | 83% (34/41) | 100% (34/34) |
+| + inheritance (`self.x()` in a subclass, `super().x()`, overrides) | **90%** (37/41) | **100%** (37/37) |
+
+All 7 original misses were inheritance: `serializer.py` calls `self.iter_unsigners()`, but `TimedSerializer` overrides it. The 4 that remain are mixins calling `super().load_payload()`, where the target depends on Python's runtime method resolution order, which name-based analysis can't see. 22 changed functions over 5 PRs is a small sample, so read these as directional. The *tests to run* lists were spot-checked (e.g. #378 returns the signer/serializer tests that exercise `Signer`, grouped as 3 runnable ids) but I did not enumerate a ground truth for them.
+
+## PR bot: impact comments on every pull request
+
+Install the GitHub App and each PR gets one comment, edited on every push: changed functions with risk, **likely
+broken calls** (deleted functions still called elsewhere), callers that could be affected, the exact test command,
+and a sanitised AI review. Webhooks are HMAC-verified; each (repo, PR, commit) is analysed once; jobs run on the
+Redis workers; private repos are skipped until access control exists. Create the App in one click with
+`uv run amc-bot-setup --webhook-url https://<domain>/api/github/webhook` (GitHub's manifest flow). Design, security
+notes and setup: [`docs/BOT.md`](docs/BOT.md). Tested live: a real GitHub App installed on [THEncrypterX](https://github.com/Emonemon74/THEncrypterX/pull/1)
+commented within about a minute of each push and edited the same comment three times (docs-only change → *docs
+only, nothing to test*; code change → 6 affected callers and 68 runnable tests).
+
+![The bot's comment on a real pull request](docs/images/bot-comment.jpg)
 
 ## Web app
 
@@ -181,7 +239,8 @@ dies stops sending heartbeats and becomes restartable after 10 minutes instead o
 uv sync
 cp .env.example .env        # add a free Groq key for written answers (search works without it)
 uv run uvicorn amc.api:app --port 8020
-# open http://localhost:8020
+# open http://localhost:8020 (lite UI), or run the full web app:
+cd web && npm install && npm run dev        # http://localhost:3010
 ```
 
 ### Use it from Claude Code (MCP)
@@ -279,8 +338,8 @@ Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 → 5,000/hour), `MAX_REP
 Prometheus metrics (`amc/metrics.py`): requests and latency per route *template* (not per repo, so label counts stay
 bounded), time to first word and full answer, answers by outcome, LLM calls by model and outcome (rate limits show
 which fallback model answered), index jobs, duration and size, queue depth, impact reviews. The provisioned Grafana
-dashboard (`deploy/grafana/dashboards/ask-my-codebase.json`) has 15 panels: overview stats, traffic, answers and AI,
-indexing.
+dashboard (`deploy/grafana/dashboards/ask-my-codebase.json`) has 17 panels: overview stats, traffic, answers and AI,
+indexing, and the PR bot (analyses by result, webhooks by event and response).
 
 ## Design docs
 
@@ -299,10 +358,12 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q
+uv run pytest -q        # 212 tests, ~6 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
-Covers streaming (event order, AI down before the first word, cut off mid-answer keeps the partial text, rate limit), the call graph (every resolution rule and each wrong-edge case above), the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
+CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded
+commits, failures and retries, AI-text sanitising, the Redis-worker path), docs-only detection, accounts and
+history, workers and rate limits, plus streaming (event order, AI down before the first word, cut off mid-answer keeps the partial text, rate limit), the call graph (every resolution rule and each wrong-edge case above), the repo tour (file ranking, made-up-path filtering, caching, AI-down fallback), URL validation, file filtering, tarball safety (links, traversal, binaries), tree-sitter splitting (incl. new syntax, decorators, comments, big classes), BM25, and index build/load/search with a fake embedder (offline).
 
 ## Stack
 
