@@ -268,6 +268,9 @@ Tools: `index_repo(url)`, `list_repos()`, `repo_overview(repo)`, `who_calls(repo
 ## Safety limits (public demo)
 
 - Only `github.com` URLs are accepted (no fetching arbitrary/internal URLs).
+- **Only public repos are ever downloaded**, whichever token is in use: with `GITHUB_TOKEN` or the bot App's token, the
+  repo's visibility is checked right before its code or a PR diff is fetched (a pinned commit link can't skip it),
+  because a token could otherwise read private repos it has access to and indexed code is visible to everyone.
 - Download capped at 40 MB; files over 200 KB, binaries, symlinks, `..` paths, `node_modules`/`vendor`/build output are skipped.
 - Downloaded code is stored as text and never executed (pytest is pinned to `tests/` so it can't collect the downloaded repo's tests).
 - `get_file` refuses paths outside the repo.
@@ -330,7 +333,8 @@ LLM_API_KEY --stdin`, `railway volume add -m /app/data`, `railway up`, `railway 
 automatically come from `LLM_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`), each with its
 own budget. For real traffic, use a paid key.
 
-Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 → 5,000/hour), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
+Optional settings: `GITHUB_TOKEN` (GitHub API limit 60 → 5,000/hour; when the PR bot is set up its App token is used
+automatically, so this is rarely needed), `MAX_REPOS`, `MAX_LOADED_INDEXES`,
 `MAX_PARALLEL_JOBS`, `REWRITE_QUERIES`, `RERANK_MODEL`, `METRICS_ENABLED`, `PRELOAD_MODEL` (see `amc/config.py`).
 
 ## Observability

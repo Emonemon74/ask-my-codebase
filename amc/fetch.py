@@ -8,6 +8,7 @@ and enforces size limits.
 import io
 import re
 import tarfile
+import time
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -117,7 +118,37 @@ token_override: ContextVar[str | None] = ContextVar("github_token_override", def
 
 
 def current_token() -> str:
-    return token_override.get() or settings.github_token
+    """The job's own token (the PR bot), else GITHUB_TOKEN, else the bot App's token for public reads."""
+    if tok := token_override.get() or settings.github_token:
+        return tok
+    from . import githubapp  # late import: githubapp is only needed when no token is configured
+
+    return githubapp.public_read_token()
+
+
+_public: dict[str, tuple[bool, float]] = {}  # slug -> (is public, checked at)
+
+
+def ensure_public(slug: str, client: httpx.Client) -> None:
+    """Refuse private repos before any code is read. With a token, GitHub would serve private code the token can
+    see (an installer's private repos, or a personal token's): it must never be indexed, because indexed code is
+    visible to every visitor. Anonymous requests can't see private repos, so they need no check."""
+    if not current_token():
+        return
+    hit = _public.get(slug.lower())
+    if hit and time.time() - hit[1] < 600:
+        is_public = hit[0]
+    else:
+        r = client.get(f"https://api.github.com/repos/{slug}", headers=_headers())
+        if r.status_code == 404:
+            raise FetchError("Repo not found. Is it public?")
+        if r.status_code == 403:
+            raise FetchError("GitHub rate limit reached, try again later.")
+        r.raise_for_status()
+        is_public = not r.json().get("private", True) and r.json().get("visibility", "public") == "public"
+        _public[slug.lower()] = (is_public, time.time())
+    if not is_public:
+        raise FetchError("Only public repositories are supported.")
 
 
 def _headers() -> dict[str, str]:
@@ -164,6 +195,7 @@ def download_files(repo: RepoRef, sha: str, client: httpx.Client) -> dict[str, s
     """Stream the tarball (size-capped) and return {relative_path: text}."""
     limit = settings.max_download_mb * 1024 * 1024
     buf = io.BytesIO()
+    ensure_public(repo.slug, client)
     if current_token():
         # Authenticated: the API's tarball endpoint redirects to a short-lived signed codeload URL.
         # (httpx drops the Authorization header when a redirect goes to another host.)

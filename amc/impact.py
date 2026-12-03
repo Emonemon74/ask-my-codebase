@@ -552,6 +552,8 @@ def fetch_pr(url: str, use_cache: bool = True) -> PullRequest:
             raise FetchError("GitHub rate limit reached, try again later.")
         r.raise_for_status()
         pr = r.json()
+        if (pr.get("base") or {}).get("repo", {}).get("private", False):
+            raise FetchError("Only public repositories are supported.")
         if pr.get("changed_files", 0) > MAX_PR_FILES:
             raise FetchError(f"This pull request changes {pr['changed_files']} files; the limit is {MAX_PR_FILES}.")
         chunks: list[str] = []

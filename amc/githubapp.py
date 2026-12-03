@@ -94,6 +94,38 @@ def set_webhook_url(url: str) -> None:
         raise GitHubAppError(f"Could not update the webhook URL ({r.status_code})")
 
 
+_read_inst: dict[str, float] = {}  # {"id": installation id, "until": cache expiry, "retry": next try after a failure}
+_read_lock = threading.Lock()
+
+
+def public_read_token() -> str:
+    """A token for reading PUBLIC GitHub data when no GITHUB_TOKEN is set: any installation of the bot App gives
+    5,000 requests/hour instead of the 60/hour shared by every anonymous request. Callers must still refuse
+    private repos (fetch.ensure_public): the token can also read the installer's private repos."""
+    if not configured():
+        return ""
+    now = time.time()
+    with _read_lock:
+        if now < _read_inst.get("retry", 0):
+            return ""
+        inst = int(_read_inst["id"]) if now < _read_inst.get("until", 0) else 0
+    try:
+        if not inst:
+            with _client() as c:
+                r = c.get(f"{API}/app/installations", headers={"Authorization": f"Bearer {app_jwt()}"})
+            if r.status_code >= 400 or not r.json():
+                raise GitHubAppError(f"no installation ({r.status_code})")
+            inst = int(r.json()[0]["id"])
+            with _read_lock:
+                _read_inst.update(id=inst, until=now + 600)
+        return installation_token(inst)
+    except (httpx.HTTPError, GitHubAppError, ValueError, KeyError):
+        with _read_lock:  # fall back to anonymous requests for a minute instead of failing every request
+            _read_inst.clear()
+            _read_inst["retry"] = now + 60
+        return ""
+
+
 class InstallationClient:
     """The few REST calls the bot makes, authenticated with one installation's token."""
 
