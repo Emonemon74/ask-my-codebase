@@ -43,7 +43,7 @@ def python_files_at(repo: Path, commit: str) -> dict[str, str]:
     files = {}
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         for m in tar.getmembers():
-            if m.isfile() and m.name.endswith(".py") and wanted(m.name, m.size):
+            if m.isfile() and m.name.endswith((".py", ".md", ".rst", ".mdx")) and wanted(m.name, m.size):
                 fh = tar.extractfile(m)
                 if fh:
                     with contextlib.suppress(UnicodeDecodeError):  # not UTF-8: skipped, like the indexer does
@@ -153,7 +153,17 @@ def forgot_removed(repo: Path, commit: str, names: list[str], work: Path) -> dic
             and mention.search(line)
         ):
             edited_files.add(path)
+    # docs: files whose code mentions of a deleted name the real commit edited, vs where the docs-drift alert fires
+    docs_diff = git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", f"{commit}^", commit, "--", "*.md", "*.rst")
+    edited_docs, path = set(), None
+    for line in docs_diff.splitlines():
+        if line.startswith("--- a/"):
+            path = line[6:]
+        elif path and line.startswith("-") and not line.startswith("---") and mention.search(line):
+            edited_docs.add(path)
+    drift_docs = sorted({m["path"] for d in result["docs_drift"] for m in d["mentions"]})
     return {"names": names, "truth": sorted(truth), "alerts": sorted(alerts), "edited_files": sorted(edited_files),
+            "edited_docs": sorted(edited_docs), "drift_docs": drift_docs,
             "alert_files": sorted({p for p, _ in alerts}),
             "alert_names": {f"{u['path']}:{u['line']}": x["name"] for x in result["removed_still_called"]
                             for u in x["uses"]}}  # fmt: skip
@@ -173,7 +183,8 @@ def analyse_commit(repo: Path, commit: str, work: Path) -> dict | None:
     result = impact.analyse(LocalRepo(folder, meta), diff)  # type: ignore[arg-type]
     return {"commit": commit, "subject": git(repo, "log", "-1", "--format=%s", commit).strip(),
             "signature_changes": result["signature_changes"],
-            "removed": result["removed_definitions"], "removed_still_called": result["removed_still_called"]}  # fmt: skip
+            "removed": result["removed_definitions"], "removed_still_called": result["removed_still_called"],
+            "docs_drift": result["docs_drift"]}  # fmt: skip
 
 
 def main() -> None:
@@ -187,12 +198,14 @@ def main() -> None:
         repo = Path(tmp) / "repo"
         subprocess.run(["git", "clone", "-q", args.url, str(repo)], check=True)
         commits = git(repo, "rev-list", "--first-parent", "--no-merges", f"--max-count={args.commits}", "HEAD").split()
-        rows, removed_rows, t0 = [], [], time.time()
+        rows, removed_rows, drift_rows, t0 = [], [], [], time.time()
         for c in commits:
             try:
                 row = analyse_commit(repo, c, Path(tmp) / "work")
             except subprocess.CalledProcessError:
                 continue  # e.g. the root commit has no parent
+            if row and row["docs_drift"]:
+                drift_rows.append(row)
             if row and (row["removed_still_called"] or row["removed"]):
                 if args.forgot_callers and row["removed"]:
                     row["forgot_removed"] = forgot_removed(repo, c, row["removed"], Path(tmp) / "work")
@@ -201,12 +214,32 @@ def main() -> None:
                 if args.forgot_callers:
                     row["forgot"] = forgot_callers(repo, c, row["signature_changes"], Path(tmp) / "work")
                 rows.append(row)
+        # Docs drift: was each mention later removed from that doc by the project itself? (needs the clone)
+        drift = [
+            (
+                r,
+                d,
+                m,
+                git(repo, "log", "--format=%h %s", "-S", d["name"], f"{r['commit']}..HEAD", "--", m["path"]).strip(),
+            )
+            for r in drift_rows
+            for d in r["docs_drift"]
+            for m in d["mentions"]
+        ]
     changes = [sc for r in rows for sc in r["signature_changes"]]
     checked = sum(sc["checked_calls"] for sc in changes)
     alerts = [(r, sc, b) for r in rows for sc in r["signature_changes"] for b in sc["broken_calls"]]
     print(f"{args.url}: {len(commits)} commits replayed in {time.time() - t0:.0f}s")
     print(f"  signature changes: {len(changes)} in {len(rows)} commits; calls checked: {checked}; "
           f"skipped (decorators): {sum(1 for sc in changes if sc['skipped'])}; alerts: {len(alerts)}")  # fmt: skip
+    print(
+        f"  docs drift alerts: {len(drift)} mentions of {sum(len(r['docs_drift']) for r in drift_rows)} deleted names"
+    )
+    for r, d, m, later in drift:
+        print(f"  DRIFT {r['commit'][:9]} {d['name']} in {m['path']}:{m['line']}: {m['text'][:70]!r}")
+        print(
+            f"        later removed from that doc by: {later.splitlines()[-1][:80] if later else 'nobody (still there or file gone)'}"
+        )
     still = [(r, x) for r in removed_rows for x in r["removed_still_called"]]
     print(f"  removed definitions: {sum(len(r['removed']) for r in removed_rows)}; "
           f"'removed but still called' alerts: {len(still)}")  # fmt: skip
@@ -216,6 +249,16 @@ def main() -> None:
         a = sum(len(x["alerts"]) for _, x in fr)
         h = sum(len(set(map(tuple, x["alerts"])) & set(map(tuple, x["truth"]))) for _, x in fr)
         print(f"  forgot-callers (deletions): {a} alerts, {h} at call sites the developer edited; {t} edited sites")
+        dd = sum(len(x["drift_docs"]) for _, x in fr)
+        dh = sum(len(set(x["drift_docs"]) & set(x["edited_docs"])) for _, x in fr)
+        de = sum(len(x["edited_docs"]) for _, x in fr)
+        print(
+            f"  forgot-the-docs: {dd} doc files alerted, {dh} of them fixed by the developer; {de} doc files fixed in total"
+        )
+        for r, x in fr:
+            for f in sorted(set(x["drift_docs"]) ^ set(x["edited_docs"])):
+                tag = "alerted, not fixed" if f in x["drift_docs"] else "fixed, not alerted"
+                print(f"     {r['commit'][:9]} DOC {tag}: {f} ({', '.join(x['names'])})")
         af = sum(len(x["alert_files"]) for _, x in fr)
         hf = sum(len(set(x["alert_files"]) & set(x["edited_files"])) for _, x in fr)
         ef = sum(len(x["edited_files"]) for _, x in fr)

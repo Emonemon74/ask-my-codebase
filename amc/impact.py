@@ -21,7 +21,7 @@ from pathlib import PurePosixPath
 
 import httpx
 
-from . import callgraph, docsonly, llm, signatures
+from . import callgraph, docsdrift, docsonly, llm, signatures
 from .callgraph import SKIP_NAMES, CallGraph, Node
 from .fetch import FetchError, _headers
 from .index import RepoIndex
@@ -409,25 +409,38 @@ def _imported_from_outside(name: str, texts: dict[str, str]) -> bool:
     return False
 
 
-def still_called(idx: RepoIndex, graph: CallGraph, removed: list[str], limit: int = 10) -> list[dict]:
-    """A function deleted in this change that the new code does NOT define in any form, yet still calls: a likely
-    break. Text search of the indexed (post-change) files. Calls on another object (`client.options(...)`) are
-    left out: they may well be a library's method of the same name; `self.x(...)` / `this.x(...)` count."""
-    defined = {n.name.split(".")[-1] for n in graph.nodes if n.kind != "module"}
+def _source_texts(idx: RepoIndex, suffixes: tuple[str, ...] = SOURCE_SUFFIXES) -> dict[str, str]:
     root = idx.folder / "files"
-    texts = {
+    return {
         str(f.relative_to(root)): f.read_text(errors="replace")
         for f in sorted(root.rglob("*"))
-        if f.is_file() and f.suffix.lower() in SOURCE_SUFFIXES
+        if f.is_file() and f.suffix.lower() in suffixes
     }
+
+
+def gone_names(graph: CallGraph, texts: dict[str, str], removed: list[str]) -> list[str]:
+    """Deleted names the new code no longer has in any form: not a graph node, not nested/conditional/assigned/
+    aliased/a parameter, not imported from a library. Generic and special names are left out (can't be searched)."""
+    defined = {n.name.split(".")[-1] for n in graph.nodes if n.kind != "module"}
     out = []
     for full in dict.fromkeys(removed):  # keep order, drop duplicates
         name = full.split(".")[-1]
         if len(name) < 4 or name in SKIP_NAMES or name in defined or (name.startswith("__") and name.endswith("__")):
-            continue  # too generic to search, special, or it still exists (moved/renamed in place)
-        still_defined = _definition_patterns(name)
-        if any(still_defined.search(t) for t in texts.values()) or _imported_from_outside(name, texts):
             continue
+        if any(_definition_patterns(name).search(t) for t in texts.values()) or _imported_from_outside(name, texts):
+            continue
+        out.append(full)
+    return out
+
+
+def still_called(idx: RepoIndex, graph: CallGraph, removed: list[str], limit: int = 10) -> list[dict]:
+    """A function deleted in this change that the new code does NOT define in any form, yet still calls: a likely
+    break. Text search of the indexed (post-change) files. Calls on another object (`client.options(...)`) are
+    left out: they may well be a library's method of the same name; `self.x(...)` / `this.x(...)` count."""
+    texts = _source_texts(idx)
+    out = []
+    for full in gone_names(graph, texts, removed):
+        name = full.split(".")[-1]
         call = re.compile(rf"(?<![\w.]){re.escape(name)}\s*\(|\b(?:self|cls|this)\.{re.escape(name)}\s*\(")
         uses = []
         for rel, text in texts.items():
@@ -489,6 +502,7 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
             "docs_only": len(docs),
             "signature_changes": len(sig_changes),
             "broken_calls": sum(len(sc["broken_calls"]) for sc in sig_changes),
+            "docs_drift": 0,  # filled in below
             "affected": sum(1 for a in affected if not a.node.is_test),
             "affected_confident": sum(1 for a in affected if not a.node.is_test and a.confident),
             "tests": len(tests),
@@ -517,10 +531,27 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
             dict.fromkeys(n for path, n in info.removed_at if (path, n.split(".")[-1]) not in still_defined)
         ),
         "removed_still_called": still_called(idx, graph, info.removed_defs),
+        "docs_drift": docs_drift(idx, graph, info.removed_defs),
         "signature_changes": sig_changes,
         "review": None,
         "notice": None,
     }
+    out["summary"]["docs_drift"] = sum(len(d["mentions"]) for d in out["docs_drift"])
+    return out
+
+
+def docs_drift(idx: RepoIndex, graph: CallGraph, removed: list[str]) -> list[dict]:
+    """Docs (not changelogs) that still show, in code, a function this change deleted for good."""
+    if not removed:
+        return []
+    sources = _source_texts(idx)
+    gone = [n.split(".")[-1] for n in gone_names(graph, sources, removed)]
+    modules = {PurePosixPath(p).stem for p in sources} | {PurePosixPath(p).parent.name for p in sources}
+    modules |= {n.name.split(".")[0] for n in graph.nodes if n.kind == "class"}  # `Router.add_route`
+    out = docsdrift.stale_mentions(_source_texts(idx, docsdrift.DOC_SUFFIXES), gone, modules - {""})
+    for item in out:
+        for m in item["mentions"]:
+            m["url"] = blob_url(idx.meta, m["path"], m["line"], m["line"])
     return out
 
 
@@ -592,6 +623,11 @@ def _facts_for_ai(result: dict) -> str:
         parts.append(f"LIKELY BROKEN: `{r['name']}` was removed but is still called at {where}")
     if result.get("signature_changes"):
         parts.append("\n".join(_signature_lines(result)))
+    for d in result.get("docs_drift", []):
+        parts.append(
+            f"DOCS DRIFT: `{d['name']}` was deleted but docs still show it at "
+            + ", ".join(f"{m['path']}:{m['line']}" for m in d["mentions"][:5])
+        )
     if result["removed_definitions"]:
         parts.append(
             "REMOVED FUNCTIONS/CLASSES (check nothing still uses them): "
@@ -727,6 +763,9 @@ def format_text(result: dict) -> str:
     if result.get("signature_changes"):
         out.append("")
         out += _signature_lines(result)
+    for d in result.get("docs_drift", []):
+        where = ", ".join(f"{m['path']}:{m['line']}" for m in d["mentions"][:5])
+        out.append(f"\nDOCS STILL MENTION `{d['name']}` (deleted in this change) at {where}")
     if result["removed_definitions"]:
         out.append("\nREMOVED (check nothing still uses them): " + ", ".join(result["removed_definitions"][:15]))
     if result["deleted_files"]:

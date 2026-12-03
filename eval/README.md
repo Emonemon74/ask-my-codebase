@@ -133,6 +133,21 @@ Rename *pairing* (old name → new name by body similarity) was not built: the m
 uv run python eval/signature_history.py https://github.com/pallets/click --commits 400 --forgot-callers
 ```
 
+## Docs drift (Dec 3, 2026)
+
+`amc/docsdrift.py`: when a change deletes a function for good (same "gone" rule as above), docs that still show it
+are flagged. Replayed on the same 5 repos' merged history, the first version (any code-formatted mention of the
+word) raised **11 alerts, all wrong**: `<head>` in HTML, `**options`, `print("Run at startup!")`,
+`anyio.create_task_group()`, `exception_handler[500]` (a dict key), and a doc example defining its own
+`def get_commit_message():`. Now only references in code form count — a call `name(`, `@name`, an import, an inline
+span that is just `name`/`name()`, or `ourmodule.name` — never inside a string, an HTML tag, a parameter, a doc's own
+definition, or another object's member; changelogs are skipped. Result: **0 alerts**.
+
+A "forgot the docs" replay (docs from the parent commit, for deletions whose commit also edited docs mentioning the
+name) found one candidate (click `invoke`), and it was not drift: a docs helper had changed and the examples were
+updated to pass a new argument. So in this history there was no real drift to catch; catching it is shown by tests
+(calls, imports, decorators, RST literal blocks), and real-world recall is unmeasured.
+
 ## Code health: "unused" checked by hand (Dec 3, 2026)
 
 `amc/health.py` lists possibly unused code, hotspots (most callers) and, given coverage data, called functions no

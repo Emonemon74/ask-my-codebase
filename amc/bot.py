@@ -296,6 +296,10 @@ def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
             note = sc["skipped"] or f"all {sc['checked_calls']} checked calls still fit"
             out += ["", f"Signature changed: {sig} ({_code(note)})"]
 
+    for d in result.get("docs_drift", []):
+        where = ", ".join(f"[{_code(f'{m["path"]}:{m["line"]}')}]({m['url']})" for m in d["mentions"][:5])
+        out += ["", f"> 📄 **Docs still mention** {_code(d['name'])}, deleted in this change: {where}"]
+
     code = [c for c in result["changed"] if not c["is_test"]]
     tests_changed = [c for c in result["changed"] if c["is_test"]]
     if code:

@@ -261,6 +261,10 @@ and the README reports the extra latency and tokens it costs.
 
 Phase 3 answers "which callers and tests are affected". v2 targets the changes most likely to *break* callers.
 
+### 7.0e Docs drift ✅
+Done Dec 3, 2026 (`amc/docsdrift.py`): first version 11 alerts on merged history, all wrong; final version 0.
+Real-world recall unmeasured (no real drift in the replayed history).
+
 ### 7.0d "Removed but still called" fixed on real history ✅
 Done Dec 3, 2026: 22 false alarms on merged history → 1 alert, a real bug that shipped. Rename pairing (FEATURE_IDEAS
 #3) not built: the measured false alarms didn't need it.

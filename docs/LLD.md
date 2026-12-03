@@ -336,6 +336,16 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
   `import`). Uses: `name(` not preceded by `.`/word, or `self.name(` / `cls.name(` / `this.name(`; not comments or
   definitions. Measured on merged history: 22 alerts → 1 (a real shipped bug); see eval/README.md.
 
+## 10a4. Docs drift (`docsdrift.py`, `impact.docs_drift`)
+
+- Names: deleted definitions that `impact.gone_names` says are gone (shared with `still_called`).
+- Docs: `.md`/`.mdx`/`.rst`, not changelogs (`CHANGES`, `HISTORY`, `NEWS`, release notes...). Code text per line:
+  inline spans (`` `x` ``, ``` ``x`` ```), fenced blocks, RST literal blocks (indented after `::`).
+- A mention counts if it is a reference (`_reference`): the whole span is `name`/`name()`/`<repo module>.name`, or
+  a `name(` call / `@name` / import that is not inside a string, not `<name>`/`*name`, not another object's member
+  (`anyio.name()`), and the line doesn't define `name` itself. Result `docs_drift[]`, summary `docs_drift`; shown in
+  the text report, AI facts, bot comment and web report.
+
 ## 10b2. Signature changes (`signatures.py`)
 
 - For each code-changed Python function/method (not tests: pytest fills their parameters): the old definition is

@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 282](https://img.shields.io/badge/tests-282-brightgreen)
+![Tests: 296](https://img.shields.io/badge/tests-296-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -25,7 +25,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 | **Repo tour** | What the project does, its main parts, how it works, the 5 files to read first ([details](#repo-tour-explain-this-repo)) |
 | **Cited Q&A** | Hybrid search (FAISS + BM25) over code split by tree-sitter; the first words arrive in about 1.5 s and every claim links to the exact lines ([details](#streaming-answers)) |
 | **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
-| **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, affected callers, runnable tests (measured against coverage), docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
+| **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, docs that still show deleted functions, affected callers, runnable tests (measured against coverage), docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
 | **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
 | **Code health** | Possibly unused code (every listed item hand-checked on 8 repos), hotspots, and with coverage the called functions no test runs; web page, CLI `amc health`, API ([details](eval/README.md#code-health-unused-checked-by-hand-dec-3-2026)) |
 | **CLI** | `amc impact` before you push: affected code and tests for your local, uncommitted changes, offline ([details](#command-line-amc)) |
@@ -46,7 +46,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **282 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **296 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -181,6 +181,13 @@ When a PR deletes a function that the new code still calls, the review says *lik
 `if`, as an import alias after a move, as a parameter, or by a library. Now those count as defined, and the alert
 fired **once — on a real bug that shipped in click in 2015** (a commit importing from a module it forgot to add)
 ([details](eval/README.md#removed-but-still-called-on-real-history-dec-3-2026)).
+
+### Docs drift
+
+A PR that deletes a function the docs still show gets *"Docs still mention `name`"* with the file and line. Only
+references in code form count (a call, an import, `@name`, an inline `name`): on merged history the word-level first
+version raised 11 alerts, all wrong (`<head>`, `print("Run at startup!")`, library functions), and the final one
+raises none ([details](eval/README.md#docs-drift-dec-3-2026)).
 
 ### "Tests to run", measured against coverage
 
@@ -422,7 +429,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 282 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 296 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

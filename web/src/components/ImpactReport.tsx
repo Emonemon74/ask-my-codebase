@@ -57,6 +57,19 @@ export function ImpactReport({ r }: { r: ImpactResult }) {
             ))}
           </p>
         ))}
+        {(r.docs_drift ?? []).map((d) => (
+          <p key={d.name} className="mt-3 rounded-lg border border-line p-3 text-sm">
+            <strong>Docs still mention</strong> <code className="font-mono">{d.name}</code>, deleted in this change:{" "}
+            {d.mentions.slice(0, 5).map((m, k) => (
+              <span key={m.path + m.line}>
+                {k > 0 && ", "}
+                <a href={m.url} target="_blank" rel="noopener" className="font-mono text-accent" title={m.text}>
+                  {m.path}:{m.line}
+                </a>
+              </span>
+            ))}
+          </p>
+        ))}
         {(r.signature_changes ?? []).map((sc) => {
           const parts = sc.name.split(".");
           // how it's called: a constructor shows as `Vault(...)`, not `__init__(...)`

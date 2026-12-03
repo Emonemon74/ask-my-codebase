@@ -92,6 +92,7 @@ export type ImpactResult = {
   deleted_files: string[];
   removed_definitions: string[];
   removed_still_called: { name: string; uses: { path: string; line: number; url: string }[] }[];
+  docs_drift?: { name: string; mentions: { path: string; line: number; text: string; url: string }[] }[];
   signature_changes?: {
     name: string;
     path: string;
