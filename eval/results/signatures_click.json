@@ -1,0 +1,2344 @@
+{
+ "url": "https://github.com/pallets/click",
+ "commits": 400,
+ "rows": [
+  {
+   "commit": "c69643b60cf971cd5d8e5d3902632807ceab9b8f",
+   "subject": "Add file-like pager: `click.get_pager_file()` (#1572)",
+   "signature_changes": [
+    {
+     "name": "_pipepager",
+     "path": "src/click/_termui_impl.py",
+     "start": 436,
+     "old": "(generator, cmd_parts, color)",
+     "new": "(cmd_parts, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature"
+    },
+    {
+     "name": "_tempfilepager",
+     "path": "src/click/_termui_impl.py",
+     "start": 540,
+     "old": "(generator, cmd_parts, color)",
+     "new": "(cmd_parts, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature"
+    },
+    {
+     "name": "_nullpager",
+     "path": "src/click/_termui_impl.py",
+     "start": 591,
+     "old": "(stream, generator, color)",
+     "new": "(stream, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_pipepager",
+     "breaking": true,
+     "old": "(generator, cmd_parts, color)",
+     "new": "(cmd_parts, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_tempfilepager",
+     "breaking": true,
+     "old": "(generator, cmd_parts, color)",
+     "new": "(cmd_parts, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_nullpager",
+     "breaking": true,
+     "old": "(stream, generator, color)",
+     "new": "(stream, color=\u2026)",
+     "changes": [
+      "removed parameter `generator`"
+     ],
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "d2e4a42ff410d92e88293f3552422a4a284c749b",
+   "subject": "Extract `_guess_type` from `convert_type` and add overloads (#3372)",
+   "signature_changes": [
+    {
+     "name": "_guess_type",
+     "path": "src/click/types.py",
+     "start": 1160,
+     "old": "(ty, default=\u2026)",
+     "new": "(ty, default)",
+     "changes": [
+      "`default` no longer has a default"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_guess_type",
+     "breaking": true,
+     "old": "(ty, default=\u2026)",
+     "new": "(ty, default)",
+     "changes": [
+      "`default` no longer has a default"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "4ece17a107d7b2e8bc3bd14356c2b53038fe41cf",
+   "subject": "Expand `Choice` token normalization + make generic (#2796)",
+   "signature_changes": [
+    {
+     "name": "Parameter.make_metavar",
+     "path": "src/click/core.py",
+     "start": 2195,
+     "old": "(self)",
+     "new": "(self, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "Argument.make_metavar",
+     "path": "src/click/core.py",
+     "start": 3059,
+     "old": "(self)",
+     "new": "(self, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "ParamType.get_metavar",
+     "path": "src/click/types.py",
+     "start": 92,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "ParamType.get_missing_message",
+     "path": "src/click/types.py",
+     "start": 95,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Choice._normalized_mapping",
+     "path": "src/click/types.py",
+     "start": 270,
+     "old": "(self, param)",
+     "new": "(self, ctx=\u2026)",
+     "changes": [
+      "added optional parameter `ctx`",
+      "removed parameter `param`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    },
+    {
+     "name": "Choice.get_missing_message",
+     "path": "src/click/types.py",
+     "start": 326,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Choice.get_invalid_choice_message",
+     "path": "src/click/types.py",
+     "start": 360,
+     "old": "(self, value)",
+     "new": "(self, value, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "DateTime.get_metavar",
+     "path": "src/click/types.py",
+     "start": 436,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Parameter.make_metavar",
+     "breaking": true,
+     "old": "(self)",
+     "new": "(self, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Argument.make_metavar",
+     "breaking": true,
+     "old": "(self)",
+     "new": "(self, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "ParamType.get_metavar",
+     "breaking": true,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [
+      [
+       "tests/test_formatting.py",
+       251
+      ]
+     ],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "ParamType.get_missing_message",
+     "breaking": true,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [
+      [
+       "src/click/exceptions.py",
+       177
+      ]
+     ],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Choice._normalized_mapping",
+     "breaking": true,
+     "old": "(self, param)",
+     "new": "(self, ctx=\u2026)",
+     "changes": [
+      "added optional parameter `ctx`",
+      "removed parameter `param`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Choice.get_missing_message",
+     "breaking": true,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [
+      [
+       "src/click/exceptions.py",
+       177
+      ]
+     ],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Choice.get_invalid_choice_message",
+     "breaking": true,
+     "old": "(self, value)",
+     "new": "(self, value, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [
+      [
+       "tests/test_types.py",
+       251
+      ]
+     ],
+     "alerts": [
+      [
+       "tests/test_types.py",
+       251
+      ]
+     ],
+     "reasons": {
+      "tests/test_types.py:251": "doesn't pass required `ctx`"
+     }
+    },
+    {
+     "name": "DateTime.get_metavar",
+     "breaking": true,
+     "old": "(self, param)",
+     "new": "(self, param, ctx)",
+     "changes": [
+      "added required parameter `ctx`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [
+      [
+       "tests/test_formatting.py",
+       251
+      ]
+     ],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "88328fc8743d43566081d9f17acad5f5552f5a87",
+   "subject": "Add CliRunner default `catch_exceptions` parameter (#2818)",
+   "signature_changes": [
+    {
+     "name": "CliRunner.__init__",
+     "path": "src/click/testing.py",
+     "start": 240,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, catch_exceptions=\u2026)",
+     "changes": [
+      "added optional parameter `catch_exceptions`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 25,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "CliRunner.__init__",
+     "breaking": false,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, catch_exceptions=\u2026)",
+     "changes": [
+      "added optional parameter `catch_exceptions`"
+     ],
+     "skipped": null,
+     "checked": 24,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "5961d31fb566f089ad468a5b26a32f1ebfa7f63e",
+   "subject": "Introduce Parameter.deprecated + Command.deprecated message customization (#2271)",
+   "signature_changes": [
+    {
+     "name": "Parameter.__init__",
+     "path": "src/click/core.py",
+     "start": 2063,
+     "old": "(self, param_decls=\u2026, type=\u2026, required=\u2026, default=\u2026, callback=\u2026, nargs=\u2026, multiple=\u2026, metavar=\u2026, expose_value=\u2026, is_eager=\u2026, envvar=\u2026, shell_complete=\u2026)",
+     "new": "(self, param_decls=\u2026, type=\u2026, required=\u2026, default=\u2026, callback=\u2026, nargs=\u2026, multiple=\u2026, metavar=\u2026, expose_value=\u2026, is_eager=\u2026, envvar=\u2026, shell_complete=\u2026, deprecated=\u2026)",
+     "changes": [
+      "added optional parameter `deprecated`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Option.__init__",
+     "path": "src/click/core.py",
+     "start": 2520,
+     "old": "(self, param_decls=\u2026, show_default=\u2026, prompt=\u2026, confirmation_prompt=\u2026, prompt_required=\u2026, hide_input=\u2026, is_flag=\u2026, flag_value=\u2026, multiple=\u2026, count=\u2026, allow_from_autoenv=\u2026, type=\u2026, help=\u2026, hidden=\u2026, show_choices=\u2026, show_envvar=\u2026, **attrs)",
+     "new": "(self, param_decls=\u2026, show_default=\u2026, prompt=\u2026, confirmation_prompt=\u2026, prompt_required=\u2026, hide_input=\u2026, is_flag=\u2026, flag_value=\u2026, multiple=\u2026, count=\u2026, allow_from_autoenv=\u2026, type=\u2026, help=\u2026, hidden=\u2026, show_choices=\u2026, show_envvar=\u2026, deprecated=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `deprecated`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 24,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Parameter.__init__",
+     "breaking": false,
+     "old": "(self, param_decls=\u2026, type=\u2026, required=\u2026, default=\u2026, callback=\u2026, nargs=\u2026, multiple=\u2026, metavar=\u2026, expose_value=\u2026, is_eager=\u2026, envvar=\u2026, shell_complete=\u2026)",
+     "new": "(self, param_decls=\u2026, type=\u2026, required=\u2026, default=\u2026, callback=\u2026, nargs=\u2026, multiple=\u2026, metavar=\u2026, expose_value=\u2026, is_eager=\u2026, envvar=\u2026, shell_complete=\u2026, deprecated=\u2026)",
+     "changes": [
+      "added optional parameter `deprecated`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Option.__init__",
+     "breaking": false,
+     "old": "(self, param_decls=\u2026, show_default=\u2026, prompt=\u2026, confirmation_prompt=\u2026, prompt_required=\u2026, hide_input=\u2026, is_flag=\u2026, flag_value=\u2026, multiple=\u2026, count=\u2026, allow_from_autoenv=\u2026, type=\u2026, help=\u2026, hidden=\u2026, show_choices=\u2026, show_envvar=\u2026, **attrs)",
+     "new": "(self, param_decls=\u2026, show_default=\u2026, prompt=\u2026, confirmation_prompt=\u2026, prompt_required=\u2026, hide_input=\u2026, is_flag=\u2026, flag_value=\u2026, multiple=\u2026, count=\u2026, allow_from_autoenv=\u2026, type=\u2026, help=\u2026, hidden=\u2026, show_choices=\u2026, show_envvar=\u2026, deprecated=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `deprecated`"
+     ],
+     "skipped": null,
+     "checked": 24,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "0d69b6ce8b25fe31ea580c608adb8e45df3805bb",
+   "subject": "Adds support for editing multiple files (#2068)",
+   "signature_changes": [
+    {
+     "name": "Editor.edit_files",
+     "path": "src/click/_termui_impl.py",
+     "start": 508,
+     "old": "(self, filename)",
+     "new": "(self, filenames)",
+     "changes": [
+      "added required parameter `filenames`",
+      "removed parameter `filename`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Editor.edit_files",
+     "breaking": true,
+     "old": "(self, filename)",
+     "new": "(self, filenames)",
+     "changes": [
+      "added required parameter `filenames`",
+      "removed parameter `filename`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "fcd85032cff78aa536a6d2b455fb83bfcc02b228",
+   "subject": "Add functionality to hide the progress bar #2609 (#2727)",
+   "signature_changes": [
+    {
+     "name": "ProgressBar.__init__",
+     "path": "src/click/_termui_impl.py",
+     "start": 42,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, hidden=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `hidden`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "progressbar",
+     "path": "src/click/termui.py",
+     "start": 287,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, hidden=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "changes": [
+      "added optional parameter `hidden`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ProgressBar.__init__",
+     "breaking": false,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, hidden=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `hidden`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "progressbar",
+     "breaking": false,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, hidden=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "changes": [
+      "added optional parameter `hidden`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "0e0c00324a5af35f8995c7ff88df67b0f5594a58",
+   "subject": "Keep track of `<stderr>` and `<stdout>` mix in `CliRunner` results (#2523)",
+   "signature_changes": [
+    {
+     "name": "Result.__init__",
+     "path": "src/click/testing.py",
+     "start": 162,
+     "old": "(self, runner, stdout_bytes, stderr_bytes, return_value, exit_code, exception, exc_info=\u2026)",
+     "new": "(self, runner, stdout_bytes, stderr_bytes, output_bytes, return_value, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added required parameter `output_bytes`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "CliRunner.__init__",
+     "path": "src/click/testing.py",
+     "start": 235,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, mix_stderr=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "changes": [
+      "removed parameter `mix_stderr`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 23,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Result.__init__",
+     "breaking": true,
+     "old": "(self, runner, stdout_bytes, stderr_bytes, return_value, exit_code, exception, exc_info=\u2026)",
+     "new": "(self, runner, stdout_bytes, stderr_bytes, output_bytes, return_value, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added required parameter `output_bytes`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "CliRunner.__init__",
+     "breaking": true,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, mix_stderr=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "changes": [
+      "removed parameter `mix_stderr`"
+     ],
+     "skipped": null,
+     "checked": 24,
+     "truth": [
+      [
+       "tests/test_testing.py",
+       307
+      ],
+      [
+       "tests/test_testing.py",
+       315
+      ],
+      [
+       "tests/test_testing.py",
+       328
+      ],
+      [
+       "tests/test_testing.py",
+       413
+      ]
+     ],
+     "alerts": [
+      [
+       "tests/test_testing.py",
+       307
+      ],
+      [
+       "tests/test_testing.py",
+       315
+      ],
+      [
+       "tests/test_testing.py",
+       328
+      ],
+      [
+       "tests/test_testing.py",
+       413
+      ]
+     ],
+     "reasons": {
+      "tests/test_testing.py:413": "passes keyword `mix_stderr`, which the function no longer accepts",
+      "tests/test_testing.py:307": "passes keyword `mix_stderr`, which the function no longer accepts",
+      "tests/test_testing.py:315": "passes keyword `mix_stderr`, which the function no longer accepts",
+      "tests/test_testing.py:328": "passes keyword `mix_stderr`, which the function no longer accepts"
+     }
+    }
+   ]
+  },
+  {
+   "commit": "acc91bc4f47e38f43277fcdfd8ca855734c4fbbc",
+   "subject": "skip frequent progress bar renders (#1698)",
+   "signature_changes": [
+    {
+     "name": "ProgressBar.__init__",
+     "path": "src/click/_termui_impl.py",
+     "start": 50,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `update_min_steps`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "progressbar",
+     "path": "src/click/termui.py",
+     "start": 287,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "changes": [
+      "added optional parameter `update_min_steps`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ProgressBar.__init__",
+     "breaking": false,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `update_min_steps`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "progressbar",
+     "breaking": false,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026, update_min_steps=\u2026)",
+     "changes": [
+      "added optional parameter `update_min_steps`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "fdceb39d344603fc73a4d9761766b5701f69236d",
+   "subject": "CliRunner: add stdout / stderr, allow separating standard streams (#868)",
+   "signature_changes": [
+    {
+     "name": "Result.__init__",
+     "path": "click/testing.py",
+     "start": 76,
+     "old": "(self, runner, output_bytes, exit_code, exception, exc_info=\u2026)",
+     "new": "(self, runner, stdout_bytes, stderr_bytes, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added required parameter `stdout_bytes`",
+      "added required parameter `stderr_bytes`",
+      "removed parameter `output_bytes`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "CliRunner.__init__",
+     "path": "click/testing.py",
+     "start": 139,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, mix_stderr=\u2026)",
+     "changes": [
+      "added optional parameter `mix_stderr`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 16,
+     "skipped": null
+    },
+    {
+     "name": "CliRunner.invoke",
+     "path": "click/testing.py",
+     "start": 280,
+     "old": "(self, cli, args=\u2026, input=\u2026, env=\u2026, catch_exceptions=\u2026, color=\u2026, **extra)",
+     "new": "(self, cli, args=\u2026, input=\u2026, env=\u2026, catch_exceptions=\u2026, color=\u2026, mix_stderr=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `mix_stderr`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Result.__init__",
+     "breaking": true,
+     "old": "(self, runner, output_bytes, exit_code, exception, exc_info=\u2026)",
+     "new": "(self, runner, stdout_bytes, stderr_bytes, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added required parameter `stdout_bytes`",
+      "added required parameter `stderr_bytes`",
+      "removed parameter `output_bytes`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "CliRunner.__init__",
+     "breaking": false,
+     "old": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026)",
+     "new": "(self, charset=\u2026, env=\u2026, echo_stdin=\u2026, mix_stderr=\u2026)",
+     "changes": [
+      "added optional parameter `mix_stderr`"
+     ],
+     "skipped": null,
+     "checked": 14,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "CliRunner.invoke",
+     "breaking": false,
+     "old": "(self, cli, args=\u2026, input=\u2026, env=\u2026, catch_exceptions=\u2026, color=\u2026, **extra)",
+     "new": "(self, cli, args=\u2026, input=\u2026, env=\u2026, catch_exceptions=\u2026, color=\u2026, mix_stderr=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `mix_stderr`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "570db30db88ec079adae7afdcb5593b521ac08b2",
+   "subject": "Added workaround for jupyter.  Fixes #918",
+   "signature_changes": [
+    {
+     "name": "_make_text_stream",
+     "path": "click/_compat.py",
+     "start": 22,
+     "old": "(stream, encoding, errors)",
+     "new": "(stream, encoding, errors, force_readable=\u2026, force_writable=\u2026)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "_NonClosingTextIOWrapper.__init__",
+     "path": "click/_compat.py",
+     "start": 52,
+     "old": "(self, stream, encoding, errors, **extra)",
+     "new": "(self, stream, encoding, errors, force_readable=\u2026, force_writable=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    },
+    {
+     "name": "_FixupStream.__init__",
+     "path": "click/_compat.py",
+     "start": 96,
+     "old": "(self, stream)",
+     "new": "(self, stream, force_readable=\u2026, force_writable=\u2026)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_make_text_stream",
+     "breaking": false,
+     "old": "(stream, encoding, errors)",
+     "new": "(stream, encoding, errors, force_readable=\u2026, force_writable=\u2026)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_NonClosingTextIOWrapper.__init__",
+     "breaking": false,
+     "old": "(self, stream, encoding, errors, **extra)",
+     "new": "(self, stream, encoding, errors, force_readable=\u2026, force_writable=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_FixupStream.__init__",
+     "breaking": false,
+     "old": "(self, stream)",
+     "new": "(self, stream, force_readable=\u2026, force_writable=\u2026)",
+     "changes": [
+      "added optional parameter `force_readable`",
+      "added optional parameter `force_writable`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "37011e76aaef13786af9ead1158ac5c2d52c8631",
+   "subject": "bashcomplete: Adapt to changes for chain commands",
+   "signature_changes": [
+    {
+     "name": "get_choices",
+     "path": "click/_bashcomplete.py",
+     "start": 42,
+     "old": "(cli, prog_name)",
+     "new": "(cli, prog_name, args, incomplete)",
+     "changes": [
+      "added required parameter `args`",
+      "added required parameter `incomplete`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 5,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "get_choices",
+     "breaking": true,
+     "old": "(cli, prog_name)",
+     "new": "(cli, prog_name, args, incomplete)",
+     "changes": [
+      "added required parameter `args`",
+      "added required parameter `incomplete`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "5f98f570c08a11e607cccfd9c1b787c69a6a67b7",
+   "subject": "Implemented defaults for args with nargs > 1.",
+   "signature_changes": [
+    {
+     "name": "BadOptionUsage.__init__",
+     "path": "click/exceptions.py",
+     "start": 168,
+     "old": "(self, option_name, message, ctx=\u2026)",
+     "new": "(self, message, ctx=\u2026)",
+     "changes": [
+      "removed parameter `option_name`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 3,
+     "skipped": null
+    },
+    {
+     "name": "_unpack_args",
+     "path": "click/parser.py",
+     "start": 24,
+     "old": "(nargs, opt)",
+     "new": "(args, nargs_spec)",
+     "changes": [
+      "added required parameter `args`",
+      "added required parameter `nargs_spec`",
+      "removed parameter `nargs`",
+      "removed parameter `opt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "BadOptionUsage.__init__",
+     "breaking": true,
+     "old": "(self, option_name, message, ctx=\u2026)",
+     "new": "(self, message, ctx=\u2026)",
+     "changes": [
+      "removed parameter `option_name`"
+     ],
+     "skipped": null,
+     "checked": 3,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_unpack_args",
+     "breaking": true,
+     "old": "(nargs, opt)",
+     "new": "(args, nargs_spec)",
+     "changes": [
+      "added required parameter `args`",
+      "added required parameter `nargs_spec`",
+      "removed parameter `nargs`",
+      "removed parameter `opt`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "ed978a67aa59cf1a93db6ecff65033c459334864",
+   "subject": "Optionally allow dashes to Path. This fixes #444",
+   "signature_changes": [
+    {
+     "name": "Path.__init__",
+     "path": "click/types.py",
+     "start": 370,
+     "old": "(self, exists=\u2026, file_okay=\u2026, dir_okay=\u2026, writable=\u2026, readable=\u2026, resolve_path=\u2026, path_type=\u2026)",
+     "new": "(self, exists=\u2026, file_okay=\u2026, dir_okay=\u2026, writable=\u2026, readable=\u2026, resolve_path=\u2026, allow_dash=\u2026, path_type=\u2026)",
+     "changes": [
+      "added optional parameter `allow_dash`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Path.__init__",
+     "breaking": false,
+     "old": "(self, exists=\u2026, file_okay=\u2026, dir_okay=\u2026, writable=\u2026, readable=\u2026, resolve_path=\u2026, path_type=\u2026)",
+     "new": "(self, exists=\u2026, file_okay=\u2026, dir_okay=\u2026, writable=\u2026, readable=\u2026, resolve_path=\u2026, allow_dash=\u2026, path_type=\u2026)",
+     "changes": [
+      "added optional parameter `allow_dash`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "2be872b4d7fc012db67111c1825c7f4c13eddd53",
+   "subject": "Also use the console emulation on Python 3.  Refs #442",
+   "signature_changes": [
+    {
+     "name": "_get_text_stdin",
+     "path": "click/_winconsole.py",
+     "start": 194,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "_get_text_stdout",
+     "path": "click/_winconsole.py",
+     "start": 201,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "_get_text_stderr",
+     "path": "click/_winconsole.py",
+     "start": 208,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_get_text_stdin",
+     "breaking": true,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_get_text_stdout",
+     "breaking": true,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_get_text_stderr",
+     "breaking": true,
+     "old": "()",
+     "new": "(buffer_stream)",
+     "changes": [
+      "added required parameter `buffer_stream`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "90d7ee94a63b6127dec5f555fd8b19062ceceeea",
+   "subject": "Added support for manually advancing progressbars.",
+   "signature_changes": [
+    {
+     "name": "ProgressBar.make_step",
+     "path": "click/_termui_impl.py",
+     "start": 214,
+     "old": "(self)",
+     "new": "(self, n_steps)",
+     "changes": [
+      "added required parameter `n_steps`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ProgressBar.make_step",
+     "breaking": true,
+     "old": "(self)",
+     "new": "(self, n_steps)",
+     "changes": [
+      "added required parameter `n_steps`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f1c2ce9a7407d1c62fcba2251204d336f718f353",
+   "subject": "Implemented max_content_width.  This fixes #216",
+   "signature_changes": [
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 169,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, max_content_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `max_content_width`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "HelpFormatter.__init__",
+     "path": "click/formatting.py",
+     "start": 97,
+     "old": "(self, indent_increment=\u2026, width=\u2026)",
+     "new": "(self, indent_increment=\u2026, width=\u2026, max_width=\u2026)",
+     "changes": [
+      "added optional parameter `max_width`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, max_content_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `max_content_width`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "HelpFormatter.__init__",
+     "breaking": false,
+     "old": "(self, indent_increment=\u2026, width=\u2026)",
+     "new": "(self, indent_increment=\u2026, width=\u2026, max_width=\u2026)",
+     "changes": [
+      "added optional parameter `max_width`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "b707ec7a5cb1f910da5435650924086015140f3d",
+   "subject": "Implemented first pass of unprocessed option handling.",
+   "signature_changes": [
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 160,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `ignore_unknown_options`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "OptionParser._match_long_opt",
+     "path": "click/parser.py",
+     "start": 261,
+     "old": "(self, opt)",
+     "new": "(self, opt, explicit_value, state)",
+     "changes": [
+      "added required parameter `explicit_value`",
+      "added required parameter `state`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, ignore_unknown_options=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `ignore_unknown_options`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "OptionParser._match_long_opt",
+     "breaking": true,
+     "old": "(self, opt)",
+     "new": "(self, opt, explicit_value, state)",
+     "changes": [
+      "added required parameter `explicit_value`",
+      "added required parameter `state`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "5cf7f2ddfba328070751cbda32782520d4e0d6f5",
+   "subject": "Added support for explicit color control.",
+   "signature_changes": [
+    {
+     "name": "ProgressBar.__init__",
+     "path": "click/_termui_impl.py",
+     "start": 52,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 157,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "progressbar",
+     "path": "click/termui.py",
+     "start": 196,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "secho",
+     "path": "click/termui.py",
+     "start": 376,
+     "old": "(text, file=\u2026, nl=\u2026, err=\u2026, **styles)",
+     "new": "(text, file=\u2026, nl=\u2026, err=\u2026, color=\u2026, **styles)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "echo",
+     "path": "click/utils.py",
+     "start": 213,
+     "old": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026)",
+     "new": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 21,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ProgressBar.__init__",
+     "breaking": false,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, color=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "progressbar",
+     "breaking": false,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "secho",
+     "breaking": false,
+     "old": "(text, file=\u2026, nl=\u2026, err=\u2026, **styles)",
+     "new": "(text, file=\u2026, nl=\u2026, err=\u2026, color=\u2026, **styles)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "echo",
+     "breaking": false,
+     "old": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026)",
+     "new": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 21,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "fa5f5033d32cc1a3c56377a5ef8e4d68a5e36bd8",
+   "subject": "Corrected an incorrect stub.",
+   "signature_changes": [
+    {
+     "name": "ParamType.convert",
+     "path": "click/types.py",
+     "start": 49,
+     "old": "(self, param, ctx, value)",
+     "new": "(self, value, param, ctx)",
+     "changes": [
+      "positional order changed: self, param, ctx, value \u2192 self, value, param, ctx"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ParamType.convert",
+     "breaking": false,
+     "old": "(self, param, ctx, value)",
+     "new": "(self, value, param, ctx)",
+     "changes": [
+      "positional order changed: self, param, ctx, value \u2192 self, value, param, ctx"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "04127558d55ea74b37a766c744fc29dcd409dd41",
+   "subject": "Added result callbacks for groups.",
+   "signature_changes": [
+    {
+     "name": "MultiCommand.__init__",
+     "path": "click/core.py",
+     "start": 767,
+     "old": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, **attrs)",
+     "new": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, result_callback=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `result_callback`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "MultiCommand.__init__",
+     "breaking": false,
+     "old": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, **attrs)",
+     "new": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, result_callback=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `result_callback`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "7d76c676bc564175624646b1da6aa70df465f3ef",
+   "subject": "Added printing to stderr to echo",
+   "signature_changes": [
+    {
+     "name": "echo",
+     "path": "click/utils.py",
+     "start": 195,
+     "old": "(message=\u2026, file=\u2026, nl=\u2026)",
+     "new": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026)",
+     "changes": [
+      "added optional parameter `err`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 21,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "echo",
+     "breaking": false,
+     "old": "(message=\u2026, file=\u2026, nl=\u2026)",
+     "new": "(message=\u2026, file=\u2026, nl=\u2026, err=\u2026)",
+     "changes": [
+      "added optional parameter `err`"
+     ],
+     "skipped": null,
+     "checked": 21,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "6a559ecb18f8726b54a7f38ec007a656a361d28b",
+   "subject": "Added a way to disable the standalone mode on main.",
+   "signature_changes": [
+    {
+     "name": "BaseCommand.main",
+     "path": "click/core.py",
+     "start": 480,
+     "old": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, **extra)",
+     "new": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, standalone_mode=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `standalone_mode`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "BaseCommand.main",
+     "breaking": false,
+     "old": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, **extra)",
+     "new": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, standalone_mode=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `standalone_mode`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "8d0dfa5c3751ff37bccaa7a176a2ae902c84d00d",
+   "subject": "Added subcommand chaining.",
+   "signature_changes": [
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 148,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "changes": [
+      "added optional parameter `allow_extra_args`",
+      "added optional parameter `allow_interspersed_args`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "MultiCommand.__init__",
+     "path": "click/core.py",
+     "start": 747,
+     "old": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, **attrs)",
+     "new": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `chain`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, allow_extra_args=\u2026, allow_interspersed_args=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "changes": [
+      "added optional parameter `allow_extra_args`",
+      "added optional parameter `allow_interspersed_args`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "MultiCommand.__init__",
+     "breaking": false,
+     "old": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, **attrs)",
+     "new": "(self, name=\u2026, invoke_without_command=\u2026, no_args_is_help=\u2026, subcommand_metavar=\u2026, chain=\u2026, **attrs)",
+     "changes": [
+      "added optional parameter `chain`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f1a846081b241c742c9700354ebe16f56c1c28fc",
+   "subject": "Added exc_info to result.",
+   "signature_changes": [
+    {
+     "name": "Result.__init__",
+     "path": "click/testing.py",
+     "start": 69,
+     "old": "(self, runner, output_bytes, exit_code, exception)",
+     "new": "(self, runner, output_bytes, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added optional parameter `exc_info`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Result.__init__",
+     "breaking": false,
+     "old": "(self, runner, output_bytes, exit_code, exception)",
+     "new": "(self, runner, output_bytes, exit_code, exception, exc_info=\u2026)",
+     "changes": [
+      "added optional parameter `exc_info`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "52f9d9b688933de363f76be8601996480fdc4935",
+   "subject": "Added better color support for pagers.",
+   "signature_changes": [
+    {
+     "name": "pager",
+     "path": "click/_termui_impl.py",
+     "start": 254,
+     "old": "(text)",
+     "new": "(text, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "_pipepager",
+     "path": "click/_termui_impl.py",
+     "start": 281,
+     "old": "(text, cmd)",
+     "new": "(text, cmd, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 3,
+     "skipped": null
+    },
+    {
+     "name": "_tempfilepager",
+     "path": "click/_termui_impl.py",
+     "start": 312,
+     "old": "(text, cmd)",
+     "new": "(text, cmd, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "_nullpager",
+     "path": "click/_termui_impl.py",
+     "start": 326,
+     "old": "(stream, text)",
+     "new": "(stream, text, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 3,
+     "skipped": null
+    },
+    {
+     "name": "echo_via_pager",
+     "path": "click/termui.py",
+     "start": 179,
+     "old": "(text)",
+     "new": "(text, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "pager",
+     "breaking": false,
+     "old": "(text)",
+     "new": "(text, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_pipepager",
+     "breaking": true,
+     "old": "(text, cmd)",
+     "new": "(text, cmd, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 3,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_tempfilepager",
+     "breaking": true,
+     "old": "(text, cmd)",
+     "new": "(text, cmd, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_nullpager",
+     "breaking": true,
+     "old": "(stream, text)",
+     "new": "(stream, text, color)",
+     "changes": [
+      "added required parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 3,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "echo_via_pager",
+     "breaking": false,
+     "old": "(text)",
+     "new": "(text, color=\u2026)",
+     "changes": [
+      "added optional parameter `color`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "1bc0a1995d9a0b6b25d63c96a7fb55a181449bcd",
+   "subject": "defaults -> settings",
+   "signature_changes": [
+    {
+     "name": "BaseCommand.__init__",
+     "path": "click/core.py",
+     "start": 369,
+     "old": "(self, name, context_defaults=\u2026)",
+     "new": "(self, name, context_settings=\u2026)",
+     "changes": [
+      "added optional parameter `context_settings`",
+      "removed parameter `context_defaults`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Command.__init__",
+     "path": "click/core.py",
+     "start": 515,
+     "old": "(self, name, context_defaults=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "new": "(self, name, context_settings=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "changes": [
+      "added optional parameter `context_settings`",
+      "removed parameter `context_defaults`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "BaseCommand.__init__",
+     "breaking": true,
+     "old": "(self, name, context_defaults=\u2026)",
+     "new": "(self, name, context_settings=\u2026)",
+     "changes": [
+      "added optional parameter `context_settings`",
+      "removed parameter `context_defaults`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Command.__init__",
+     "breaking": true,
+     "old": "(self, name, context_defaults=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "new": "(self, name, context_settings=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "changes": [
+      "added optional parameter `context_settings`",
+      "removed parameter `context_defaults`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "c2e187b7361a8d7bc2ddab27c159132b94722ef9",
+   "subject": "User interface improvements.",
+   "signature_changes": [
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 133,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "changes": [
+      "added optional parameter `help_option_names`",
+      "added optional parameter `token_normalize_func`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "BaseCommand.__init__",
+     "path": "click/core.py",
+     "start": 365,
+     "old": "(self, name)",
+     "new": "(self, name, context_defaults=\u2026)",
+     "changes": [
+      "added optional parameter `context_defaults`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Command.__init__",
+     "path": "click/core.py",
+     "start": 518,
+     "old": "(self, name, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "new": "(self, name, context_defaults=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "changes": [
+      "added optional parameter `context_defaults`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026, help_option_names=\u2026, token_normalize_func=\u2026)",
+     "changes": [
+      "added optional parameter `help_option_names`",
+      "added optional parameter `token_normalize_func`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "BaseCommand.__init__",
+     "breaking": false,
+     "old": "(self, name)",
+     "new": "(self, name, context_defaults=\u2026)",
+     "changes": [
+      "added optional parameter `context_defaults`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Command.__init__",
+     "breaking": false,
+     "old": "(self, name, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "new": "(self, name, context_defaults=\u2026, callback=\u2026, params=\u2026, help=\u2026, epilog=\u2026, short_help=\u2026, options_metavar=\u2026, add_help_option=\u2026)",
+     "changes": [
+      "added optional parameter `context_defaults`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "133c4173934e99903a4c075e048e742bd21e343e",
+   "subject": "Improved handling of dos/windows arguments greatly.",
+   "signature_changes": [
+    {
+     "name": "Option._parse_decls",
+     "path": "click/core.py",
+     "start": 1056,
+     "old": "(self, decls)",
+     "new": "(self, decls, expose_value)",
+     "changes": [
+      "added required parameter `expose_value`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Argument._parse_decls",
+     "path": "click/core.py",
+     "start": 1239,
+     "old": "(self, decls)",
+     "new": "(self, decls, expose_value)",
+     "changes": [
+      "added required parameter `expose_value`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "OptionParser._process_long_opt",
+     "path": "click/parser.py",
+     "start": 261,
+     "old": "(self, state)",
+     "new": "(self, arg, state)",
+     "changes": [
+      "added required parameter `arg`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "OptionParser._process_opts",
+     "path": "click/parser.py",
+     "start": 295,
+     "old": "(self, state)",
+     "new": "(self, arg, state)",
+     "changes": [
+      "added required parameter `arg`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Option._parse_decls",
+     "breaking": true,
+     "old": "(self, decls)",
+     "new": "(self, decls, expose_value)",
+     "changes": [
+      "added required parameter `expose_value`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Argument._parse_decls",
+     "breaking": true,
+     "old": "(self, decls)",
+     "new": "(self, decls, expose_value)",
+     "changes": [
+      "added required parameter `expose_value`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "OptionParser._process_long_opt",
+     "breaking": true,
+     "old": "(self, state)",
+     "new": "(self, arg, state)",
+     "changes": [
+      "added required parameter `arg`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "OptionParser._process_opts",
+     "breaking": true,
+     "old": "(self, state)",
+     "new": "(self, arg, state)",
+     "changes": [
+      "added required parameter `arg`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "4fa40cf5051f249829600f1b731822729cd50e56",
+   "subject": "Added basic bash complete support.",
+   "signature_changes": [
+    {
+     "name": "Context.__init__",
+     "path": "click/core.py",
+     "start": 121,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026)",
+     "changes": [
+      "added optional parameter `resilient_parsing`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "BaseCommand.main",
+     "path": "click/core.py",
+     "start": 382,
+     "old": "(self, args=\u2026, prog_name=\u2026, **extra)",
+     "new": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `complete_var`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Context.__init__",
+     "breaking": false,
+     "old": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026)",
+     "new": "(self, command, parent=\u2026, info_name=\u2026, obj=\u2026, auto_envvar_prefix=\u2026, default_map=\u2026, terminal_width=\u2026, resilient_parsing=\u2026)",
+     "changes": [
+      "added optional parameter `resilient_parsing`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "BaseCommand.main",
+     "breaking": false,
+     "old": "(self, args=\u2026, prog_name=\u2026, **extra)",
+     "new": "(self, args=\u2026, prog_name=\u2026, complete_var=\u2026, **extra)",
+     "changes": [
+      "added optional parameter `complete_var`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "7b8486606f99367e3ff64a43e0e1a228edb74318",
+   "subject": "Fixed the naval example",
+   "signature_changes": [
+    {
+     "name": "mine",
+     "path": "examples/naval/naval.py",
+     "start": 47,
+     "old": "(ship)",
+     "new": "()",
+     "changes": [
+      "removed parameter `ship`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @cli.group, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "mine",
+     "breaking": true,
+     "old": "(ship)",
+     "new": "()",
+     "changes": [
+      "removed parameter `ship`"
+     ],
+     "skipped": "calls not checked: decorated with @cli.group, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "bda39db618e9bb899525105d06b21a1ff0f6ef0d",
+   "subject": "Changed parameter callback signature.",
+   "signature_changes": [
+    {
+     "name": "read_config",
+     "path": "examples/aliases/aliases.py",
+     "start": 62,
+     "old": "(ctx, value)",
+     "new": "(ctx, param, value)",
+     "changes": [
+      "added required parameter `param`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "validate_count",
+     "path": "examples/validation/validation.py",
+     "start": 8,
+     "old": "(ctx, value)",
+     "new": "(ctx, param, value)",
+     "changes": [
+      "added required parameter `param`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "read_config",
+     "breaking": true,
+     "old": "(ctx, value)",
+     "new": "(ctx, param, value)",
+     "changes": [
+      "added required parameter `param`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "validate_count",
+     "breaking": true,
+     "old": "(ctx, value)",
+     "new": "(ctx, param, value)",
+     "changes": [
+      "added required parameter `param`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "dd39a03c407dcbb4d5035e80a2a5b73347960718",
+   "subject": "Added support for current item display to progressbar.",
+   "signature_changes": [
+    {
+     "name": "ProgressBar.__init__",
+     "path": "click/_termui_impl.py",
+     "start": 51,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `item_show_func`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "progressbar",
+     "path": "click/termui.py",
+     "start": 182,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "changes": [
+      "added optional parameter `item_show_func`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "ProgressBar.__init__",
+     "breaking": false,
+     "old": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "new": "(self, iterable, length=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, label=\u2026, file=\u2026, width=\u2026)",
+     "changes": [
+      "added optional parameter `item_show_func`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "progressbar",
+     "breaking": false,
+     "old": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "new": "(iterable=\u2026, length=\u2026, label=\u2026, show_eta=\u2026, show_percent=\u2026, show_pos=\u2026, item_show_func=\u2026, fill_char=\u2026, empty_char=\u2026, bar_template=\u2026, info_sep=\u2026, width=\u2026, file=\u2026)",
+     "changes": [
+      "added optional parameter `item_show_func`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

@@ -127,7 +127,7 @@ def cmd_impact(args) -> int:
         tests = [t["id"] for t in result["tests"]]
         if tests and all(_framework_is_pytest(t) for t in tests):
             print("\nRun them:\n  pytest " + " ".join(tests))
-    return EXIT_LIKELY_BROKEN if result.get("removed_still_called") else 0
+    return EXIT_LIKELY_BROKEN if impact.likely_broken(result) else 0
 
 
 def _framework_is_pytest(test_id: str) -> bool:

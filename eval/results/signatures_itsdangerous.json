@@ -1,0 +1,867 @@
+{
+ "url": "https://github.com/pallets/itsdangerous",
+ "commits": 167,
+ "rows": [
+  {
+   "commit": "b00d8fd9dc3d74bdafb6b90b691bbb9616cff835",
+   "subject": "Make `load_payload()` signature consistent between types (#75)",
+   "signature_changes": [
+    {
+     "name": "JSONWebSignatureSerializer.load_payload",
+     "path": "itsdangerous.py",
+     "start": 703,
+     "old": "(self, payload, return_header=\u2026)",
+     "new": "(self, payload, serializer=\u2026, return_header=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "URLSafeSerializerMixin.load_payload",
+     "path": "itsdangerous.py",
+     "start": 850,
+     "old": "(self, payload)",
+     "new": "(self, payload, *args, **kwargs)",
+     "changes": [
+      "now accepts any extra positional arguments (`*args`)",
+      "now accepts any extra keyword arguments (`**kwargs`)"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "JSONWebSignatureSerializer.load_payload",
+     "breaking": false,
+     "old": "(self, payload, return_header=\u2026)",
+     "new": "(self, payload, serializer=\u2026, return_header=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "URLSafeSerializerMixin.load_payload",
+     "breaking": false,
+     "old": "(self, payload)",
+     "new": "(self, payload, *args, **kwargs)",
+     "changes": [
+      "now accepts any extra positional arguments (`*args`)",
+      "now accepts any extra keyword arguments (`**kwargs`)"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "0b6975b570cea81ff4dd7d5f78fe2052001663c6",
+   "subject": "Revert \"JWT Serializer sets default media type header\"",
+   "signature_changes": [
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 675,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, media_type=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "removed parameter `media_type`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "breaking": true,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, media_type=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "removed parameter `media_type`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f513b48dba9a5adb02380873f44f57d3d495e40f",
+   "subject": "JWT Serializer sets default media type header",
+   "signature_changes": [
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 676,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, media_type=\u2026)",
+     "changes": [
+      "added optional parameter `media_type`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, media_type=\u2026)",
+     "changes": [
+      "added optional parameter `media_type`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "a1f192ff7946f07fc514f80f3647875d5c2d543b",
+   "subject": "clean up serializer_kwargs, closes pr #36",
+   "signature_changes": [
+    {
+     "name": "_CompactJSON.loads",
+     "path": "itsdangerous.py",
+     "start": 44,
+     "old": "(self, payload)",
+     "new": "(payload)",
+     "changes": [
+      "removed parameter `self`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "_CompactJSON.dumps",
+     "path": "itsdangerous.py",
+     "start": 48,
+     "old": "(self, obj, **kwargs)",
+     "new": "(obj, **kwargs)",
+     "changes": [
+      "removed parameter `self`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 506,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026)",
+     "changes": [
+      "positional order changed: self, secret_key, salt, serializer, signer, signer_kwargs, serializer_kwargs \u2192 self, secret_key, salt, serializer, serializer_kwargs, signer, signer_kwargs"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 670,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "positional order changed: self, secret_key, salt, serializer, signer, signer_kwargs, serializer_kwargs, algorithm_name \u2192 self, secret_key, salt, serializer, serializer_kwargs, signer, signer_kwargs, algorithm_name"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_CompactJSON.loads",
+     "breaking": true,
+     "old": "(self, payload)",
+     "new": "(payload)",
+     "changes": [
+      "removed parameter `self`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "_CompactJSON.dumps",
+     "breaking": true,
+     "old": "(self, obj, **kwargs)",
+     "new": "(obj, **kwargs)",
+     "changes": [
+      "removed parameter `self`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026)",
+     "changes": [
+      "positional order changed: self, secret_key, salt, serializer, signer, signer_kwargs, serializer_kwargs \u2192 self, secret_key, salt, serializer, serializer_kwargs, signer, signer_kwargs"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, serializer_kwargs=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "positional order changed: self, secret_key, salt, serializer, signer, signer_kwargs, serializer_kwargs, algorithm_name \u2192 self, secret_key, salt, serializer, serializer_kwargs, signer, signer_kwargs, algorithm_name"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "07cfb648bd407ec493d60c442222deb880dcc1a6",
+   "subject": "Allows kwargs to be passed to serializer's dumps",
+   "signature_changes": [
+    {
+     "name": "_CompactJSON.dumps",
+     "path": "itsdangerous.py",
+     "start": 48,
+     "old": "(self, obj)",
+     "new": "(self, obj, **kwargs)",
+     "changes": [
+      "now accepts any extra keyword arguments (`**kwargs`)"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 506,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026)",
+     "changes": [
+      "added optional parameter `serializer_kwargs`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 667,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "added optional parameter `serializer_kwargs`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_CompactJSON.dumps",
+     "breaking": false,
+     "old": "(self, obj)",
+     "new": "(self, obj, **kwargs)",
+     "changes": [
+      "now accepts any extra keyword arguments (`**kwargs`)"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026)",
+     "changes": [
+      "added optional parameter `serializer_kwargs`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "JSONWebSignatureSerializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, serializer_kwargs=\u2026, algorithm_name=\u2026)",
+     "changes": [
+      "added optional parameter `serializer_kwargs`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "86b11dbb9ceb356ebf6a388af0cb17a854576fd1",
+   "subject": "Fixed and cleaned up implementation for pull request 19",
+   "signature_changes": [
+    {
+     "name": "TimedJSONWebSignatureSerializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 729,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, expires_in=\u2026)",
+     "new": "(self, secret_key, expires_in=\u2026, **kwargs)",
+     "changes": [
+      "now accepts any extra keyword arguments (`**kwargs`)",
+      "removed parameter `salt`",
+      "removed parameter `serializer`",
+      "removed parameter `signer`",
+      "removed parameter `signer_kwargs`",
+      "removed parameter `algorithm_name`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "TimedJSONWebSignatureSerializer.__init__",
+     "breaking": true,
+     "old": "(self, secret_key, salt=\u2026, serializer=\u2026, signer=\u2026, signer_kwargs=\u2026, algorithm_name=\u2026, expires_in=\u2026)",
+     "new": "(self, secret_key, expires_in=\u2026, **kwargs)",
+     "changes": [
+      "now accepts any extra keyword arguments (`**kwargs`)",
+      "removed parameter `salt`",
+      "removed parameter `serializer`",
+      "removed parameter `signer`",
+      "removed parameter `signer_kwargs`",
+      "removed parameter `algorithm_name`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "2397209e4062f94944b0168e919f84de395ad171",
+   "subject": "py3 compat: fix base64_(en|de)code, int_to_bytes / bytes_to_int",
+   "signature_changes": [
+    {
+     "name": "bytes_to_int",
+     "path": "itsdangerous.py",
+     "start": 157,
+     "old": "(bytes)",
+     "new": "(bytestr)",
+     "changes": [
+      "added required parameter `bytestr`",
+      "removed parameter `bytes`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "bytes_to_int",
+     "breaking": true,
+     "old": "(bytes)",
+     "new": "(bytestr)",
+     "changes": [
+      "added required parameter `bytestr`",
+      "removed parameter `bytes`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "d936d4ad0f2a54f4d994dbfccc694344b1eb8eb5",
+   "subject": "Allow header to remain JSON even if someone changes the payload serializer",
+   "signature_changes": [
+    {
+     "name": "Serializer.load_payload",
+     "path": "itsdangerous.py",
+     "start": 433,
+     "old": "(self, payload)",
+     "new": "(self, payload, serializer=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 6,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Serializer.load_payload",
+     "breaking": false,
+     "old": "(self, payload)",
+     "new": "(self, payload, serializer=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "skipped": null,
+     "checked": 6,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "8b06e134dbd6e8e6995c6adf025f5692dece9bf0",
+   "subject": "Added alg back to the header and added support for loads_unsafe",
+   "signature_changes": [
+    {
+     "name": "Serializer.load_unsafe",
+     "path": "itsdangerous.py",
+     "start": 515,
+     "old": "(self, f, salt=\u2026)",
+     "new": "(self, f, *args, **kwargs)",
+     "changes": [
+      "now accepts any extra positional arguments (`*args`)",
+      "now accepts any extra keyword arguments (`**kwargs`)",
+      "removed parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Serializer.load_unsafe",
+     "breaking": true,
+     "old": "(self, f, salt=\u2026)",
+     "new": "(self, f, *args, **kwargs)",
+     "changes": [
+      "now accepts any extra positional arguments (`*args`)",
+      "now accepts any extra keyword arguments (`**kwargs`)",
+      "removed parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "c609bd4d5ef2d224a72f5cc17d50578efbe29e9d",
+   "subject": "Implemented support for JWS Compact Serialization from the JSON Web Signature specification",
+   "signature_changes": [
+    {
+     "name": "Signer.__init__",
+     "path": "itsdangerous.py",
+     "start": 226,
+     "old": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026, algorithm=\u2026)",
+     "changes": [
+      "added optional parameter `algorithm`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Signer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026, algorithm=\u2026)",
+     "changes": [
+      "added optional parameter `algorithm`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "ba57cfdfaeb1ffd29ab4f0753030e440027d6845",
+   "subject": "Removed salt parameter from validate as it is unused and causes an error at runtime.",
+   "signature_changes": [
+    {
+     "name": "Signer.validate",
+     "path": "itsdangerous.py",
+     "start": 243,
+     "old": "(self, signed_value, salt=\u2026)",
+     "new": "(self, signed_value)",
+     "changes": [
+      "removed parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Signer.validate",
+     "breaking": true,
+     "old": "(self, signed_value, salt=\u2026)",
+     "new": "(self, signed_value)",
+     "changes": [
+      "removed parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "90c42a0af678ca82bde1c2c65537a5820ee4a4d5",
+   "subject": "Greatly refactored exception system for itsdangerous",
+   "signature_changes": [
+    {
+     "name": "BadData.__init__",
+     "path": "itsdangerous.py",
+     "start": 63,
+     "old": "(self, message, payload=\u2026)",
+     "new": "(self, message)",
+     "changes": [
+      "removed parameter `payload`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "TimedSerializer.loads",
+     "path": "itsdangerous.py",
+     "start": 474,
+     "old": "(self, s, max_age=\u2026, return_timestamp=\u2026)",
+     "new": "(self, s, max_age=\u2026, return_timestamp=\u2026, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "BadData.__init__",
+     "breaking": true,
+     "old": "(self, message, payload=\u2026)",
+     "new": "(self, message)",
+     "changes": [
+      "removed parameter `payload`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "TimedSerializer.loads",
+     "breaking": false,
+     "old": "(self, s, max_age=\u2026, return_timestamp=\u2026)",
+     "new": "(self, s, max_age=\u2026, return_timestamp=\u2026, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "0030c0bd9c05c8b02458ca2116dd9870c2e4d36b",
+   "subject": "Added exception attributes for itsdangerous and improved API",
+   "signature_changes": [
+    {
+     "name": "Signer.__init__",
+     "path": "itsdangerous.py",
+     "start": 152,
+     "old": "(self, secret_key, salt=\u2026, sep=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026)",
+     "changes": [
+      "added optional parameter `key_derivation`",
+      "added optional parameter `digest_method`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Signer.validate",
+     "path": "itsdangerous.py",
+     "start": 207,
+     "old": "(self, signed_value)",
+     "new": "(self, signed_value, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.make_signer",
+     "path": "itsdangerous.py",
+     "start": 333,
+     "old": "(self)",
+     "new": "(self, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.dumps",
+     "path": "itsdangerous.py",
+     "start": 341,
+     "old": "(self, obj)",
+     "new": "(self, obj, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.dump",
+     "path": "itsdangerous.py",
+     "start": 350,
+     "old": "(self, obj, f)",
+     "new": "(self, obj, f, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.loads",
+     "path": "itsdangerous.py",
+     "start": 354,
+     "old": "(self, s)",
+     "new": "(self, s, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "Serializer.load",
+     "path": "itsdangerous.py",
+     "start": 360,
+     "old": "(self, f)",
+     "new": "(self, f, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Signer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026, sep=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, sep=\u2026, key_derivation=\u2026, digest_method=\u2026)",
+     "changes": [
+      "added optional parameter `key_derivation`",
+      "added optional parameter `digest_method`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Signer.validate",
+     "breaking": false,
+     "old": "(self, signed_value)",
+     "new": "(self, signed_value, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.make_signer",
+     "breaking": false,
+     "old": "(self)",
+     "new": "(self, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.dumps",
+     "breaking": false,
+     "old": "(self, obj)",
+     "new": "(self, obj, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.dump",
+     "breaking": false,
+     "old": "(self, obj, f)",
+     "new": "(self, obj, f, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.loads",
+     "breaking": false,
+     "old": "(self, s)",
+     "new": "(self, s, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Serializer.load",
+     "breaking": false,
+     "old": "(self, f)",
+     "new": "(self, f, salt=\u2026)",
+     "changes": [
+      "added optional parameter `salt`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f5a21581cbf64d795a884e962a3f628bea924d68",
+   "subject": "Updated implementation to accept serializers from parameters to match Djangos improved interface.",
+   "signature_changes": [
+    {
+     "name": "Serializer.__init__",
+     "path": "itsdangerous.py",
+     "start": 209,
+     "old": "(self, secret_key, salt=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Serializer.__init__",
+     "breaking": false,
+     "old": "(self, secret_key, salt=\u2026)",
+     "new": "(self, secret_key, salt=\u2026, serializer=\u2026)",
+     "changes": [
+      "added optional parameter `serializer`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

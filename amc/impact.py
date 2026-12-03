@@ -21,7 +21,7 @@ from pathlib import PurePosixPath
 
 import httpx
 
-from . import callgraph, docsonly, llm
+from . import callgraph, docsonly, llm, signatures
 from .callgraph import SKIP_NAMES, CallGraph, Node
 from .fetch import FetchError, _headers
 from .index import RepoIndex
@@ -77,6 +77,7 @@ class DiffInfo:
     removed_defs: list[str] = field(
         default_factory=list
     )  # names of functions/classes whose definition line was deleted
+    removed_at: list[tuple[str, str]] = field(default_factory=list)  # (path, name) for each of them
     text: str = ""
 
 
@@ -96,6 +97,7 @@ def parse_diff(text: str) -> DiffInfo:
         names = [n for line in removed if (n := defined_name(line))]
         if names:
             info.removed_defs.extend(names)
+            info.removed_at.extend((path or "", n) for n in names)
         elif path and not replaced:  # when "+" lines follow, they mark the change themselves
             info.changed[path].add(max(1, new_line - 1))
         removed.clear()
@@ -393,6 +395,10 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
         if n.path in hunks and docsonly.docs_only(n.path, idx.file_text(n.path), hunks[n.path], n.start, n.end)
     }
     code_changed = [n for n in changed if n.id not in docs]
+    sig_changes = signatures.signature_changes(graph, idx.file_text, hunks, code_changed)
+    for sc in sig_changes:
+        for b in sc["broken_calls"]:
+            b["url"] = blob_url(idx.meta, b["path"], b["line"], b["line"])
     affected = affected_by(graph, code_changed, depth)
     tests = tests_to_run(affected, code_changed)
     # Which changed symbols does at least one test reach? Checked per symbol, because the shared walk above
@@ -413,11 +419,14 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
             "url": blob_url(idx.meta, n.path, n.start, n.end),
         }
 
+    still_defined = {(n.path, n.name.split(".")[-1]) for n in graph.nodes if n.kind != "module"}
     out = {
         "summary": {
             "files_changed": len(info.changed) + len(info.deleted_files),
             "changed_symbols": len(changed),
             "docs_only": len(docs),
+            "signature_changes": len(sig_changes),
+            "broken_calls": sum(len(sc["broken_calls"]) for sc in sig_changes),
             "affected": sum(1 for a in affected if not a.node.is_test),
             "affected_confident": sum(1 for a in affected if not a.node.is_test and a.confident),
             "tests": len(tests),
@@ -440,11 +449,40 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
         "module_level_only": module_only,
         "not_analysed": unanalysed,
         "deleted_files": info.deleted_files,
-        "removed_definitions": info.removed_defs,
+        # A rewritten `def` line shows up as removed + added: a name still defined in the same file wasn't removed.
+        # (Moved to another file still counts: imports from the old place break.)
+        "removed_definitions": list(
+            dict.fromkeys(n for path, n in info.removed_at if (path, n.split(".")[-1]) not in still_defined)
+        ),
         "removed_still_called": still_called(idx, graph, info.removed_defs),
+        "signature_changes": sig_changes,
         "review": None,
         "notice": None,
     }
+    return out
+
+
+def likely_broken(result: dict) -> int:
+    """Findings that probably fail at runtime: removed functions still called + calls that no longer fit."""
+    return len(result.get("removed_still_called", [])) + sum(
+        len(sc["broken_calls"]) for sc in result.get("signature_changes", [])
+    )
+
+
+def _signature_lines(result: dict, prefix: str = "") -> list[str]:
+    out = []
+    for sc in result.get("signature_changes", []):
+        short = sc["name"].split(".")[-1]
+        out.append(
+            f"{prefix}SIGNATURE CHANGED: {sc['name']} ({sc['path']}:{sc['start']}) "
+            f"{short}{sc['old']} -> {short}{sc['new']}: {'; '.join(sc['changes']) or 'parameters changed'}"
+        )
+        for b in sc["broken_calls"]:
+            out.append(f"{prefix}  LIKELY BROKEN CALL in {b['caller']} ({b['path']}:{b['line']}): {b['reason']}")
+        if sc["skipped"]:
+            out.append(f"{prefix}  ({sc['skipped']})")
+        elif not sc["broken_calls"]:
+            out.append(f"{prefix}  all {sc['checked_calls']} checked calls still fit")
     return out
 
 
@@ -490,6 +528,8 @@ def _facts_for_ai(result: dict) -> str:
     for r in result.get("removed_still_called", []):
         where = ", ".join(f"{u['path']}:{u['line']}" for u in r["uses"][:5])
         parts.append(f"LIKELY BROKEN: `{r['name']}` was removed but is still called at {where}")
+    if result.get("signature_changes"):
+        parts.append("\n".join(_signature_lines(result)))
     if result["removed_definitions"]:
         parts.append(
             "REMOVED FUNCTIONS/CLASSES (check nothing still uses them): "
@@ -622,6 +662,9 @@ def format_text(result: dict) -> str:
     for r in result.get("removed_still_called", []):
         where = ", ".join(f"{u['path']}:{u['line']}" for u in r["uses"][:5])
         out.append(f"\nLIKELY BROKEN: `{r['name']}` was removed but is still called at {where}")
+    if result.get("signature_changes"):
+        out.append("")
+        out += _signature_lines(result)
     if result["removed_definitions"]:
         out.append("\nREMOVED (check nothing still uses them): " + ", ".join(result["removed_definitions"][:15]))
     if result["deleted_files"]:

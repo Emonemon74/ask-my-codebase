@@ -75,7 +75,7 @@ def _family(path: str) -> str:
 
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-VERSION = 4  # bump when resolution rules change, so cached graphs are rebuilt
+VERSION = 5  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
@@ -288,7 +288,8 @@ class CallGraph:
     @classmethod
     def build(cls, files: dict[str, str]) -> "CallGraph":
         nodes: list[Node] = []
-        seen_keys: set[tuple[str, str]] = set()
+        seen_keys: dict[tuple[str, str], int] = {}  # (path, name) -> node id of its first definition
+        repeats: list[tuple[int, int, int]] = []  # (first node id, later start, later end)
         spans: dict[str, list[tuple[int, int, int]]] = defaultdict(list)  # path -> (start, end, node id)
         for path in sorted(files):
             lang = LANGS.get(PurePosixPath(path).suffix.lower())
@@ -299,10 +300,21 @@ class CallGraph:
             except Exception:
                 continue
             for name, kind, start, end in defs:
-                if (path, name) in seen_keys:  # overloads / redefinitions: keep the first
+                if (path, name) in seen_keys:  # overloads / redefinitions: one node, the first definition
+                    repeats.append((seen_keys[(path, name)], start, end))
                     continue
-                seen_keys.add((path, name))
+                seen_keys[(path, name)] = len(nodes)
                 nodes.append(Node(len(nodes), path, name, kind, start, end, bool(TEST_PATH.search(path))))
+        # `@overload` stubs followed by the implementation: stretch the node over all of them, so a change to the
+        # implementation belongs to it. Only when nothing else is defined in between (a redefinition further down
+        # must not swallow the code around it).
+        starts: dict[str, list[int]] = defaultdict(list)
+        for n in nodes:
+            starts[n.path].append(n.start)
+        for first, start, end in sorted(repeats, key=lambda r: r[1]):
+            f = nodes[first]
+            if start > f.end and not any(f.end < s < start for s in starts[f.path]):
+                f.end = max(f.end, end)
         for n in nodes:
             spans[n.path].append((n.start, n.end, n.id))
         # Code outside any function (module level) gets one node per file, so its calls count too.
@@ -327,6 +339,7 @@ class CallGraph:
             if n.kind != "module":
                 by_short[n.name.split(".")[-1]].append(n.id)
 
+        class_names = {n.name for n in nodes if n.kind == "class"}  # "Vault", "Outer.Inner"
         edges: list[Edge] = []
         seen: set[tuple[int, int]] = set()
         # self.x() / super().x() that need the class hierarchy (known only once all edges exist):
@@ -377,6 +390,11 @@ class CallGraph:
                         # Not in this class: it may be inherited (or, for super(), lives in a parent class).
                         pending.append((caller, cls_name, path, name, line, is_super))
                         continue
+                if not targets and member and recv in class_names:
+                    # `Vault.load()` / `Vault.make_nonce()`: the receiver names one of our classes, so only that
+                    # class's method fits (static/class methods, or an unbound call passing self explicitly).
+                    targets = [i for i in cands if nodes[i].name == f"{recv}.{name}"]
+                    how = "class" if len(targets) == 1 else "ambiguous"
                 root = recv.split(".")[0]
                 if not targets and member and root in import_words and root not in SELF_NAMES:
                     # `security.verify_password()`: only a definition in a module named `security` fits;

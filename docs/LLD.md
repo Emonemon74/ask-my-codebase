@@ -311,6 +311,27 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
 - **Data**: `bot_runs` (migration `da6daceed346`): installation, repo, PR, head commit, status, detail, comment id,
   summary; `GET /api/github/runs` lists non-skipped runs.
 
+## 10b2. Signature changes (`signatures.py`)
+
+- For each code-changed Python function/method (not tests: pytest fills their parameters): the old definition is
+  rebuilt from the diff (`docsonly.old_version` + `_old_range`); both are parsed with tree-sitter into `Param(name,
+  kind=pos_only|pos_or_kw|kw_only|var_pos|var_kw, has_default)`. `@overload` stubs are replaced by the last
+  same-named sibling without `@overload` (the runtime implementation); the call graph stretches the first
+  definition's node over directly following redefinitions so the implementation's lines belong to it.
+- Unchanged parameter lists stop here. Otherwise every non-reference, non-ambiguous caller edge is followed (for
+  `X.__init__` also the class `X`, whose calls are constructor calls); because the graph keeps one edge per pair,
+  the caller's whole body is scanned for calls to the name (module-level callers: just the edge's line), each call
+  checked once by (path, line, column).
+- `check_call`: splats -> skip; `self`/`cls` is bound unless `Class.method(obj, ...)` (receiver = the class name;
+  classmethods always bound; staticmethods never); errors: positional overflow (no `*args`), a keyword the new
+  parameters don't take (no `**kwargs`; positional-only names count as unknown), a required parameter left unfilled.
+- Decorators other than `staticmethod`, `classmethod`, `property`, caches, `override`, `abstractmethod`, `final` and
+  `overload` may change the signature: the change is reported, calls are not checked (`skipped`).
+- Output: `signature_changes[]` (old/new shown, human-readable changes, `broken_calls`, `checked_calls`, `skipped`);
+  `impact.likely_broken()` = removed-still-called + broken calls (CLI exit 3, bot summary, saved reviews).
+- Call-graph rule added with it: `ClassName.method()` where `ClassName` is one of the repo's classes links to that
+  class's method (`how="class"`; several matches -> ambiguous). Graph `VERSION` 5.
+
 ## 10c. CLI (`cli.py`)
 
 - `amc impact [PATH] [--base REF] [--depth N] [--json] [--review]`: the repo root comes from `git rev-parse

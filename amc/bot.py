@@ -216,7 +216,7 @@ def _process(run_id: int) -> str:
             run_id,
             status="done",
             detail="",
-            summary={**s, "likely_broken": len(result.get("removed_still_called", []))},
+            summary={**s, "likely_broken": impact.likely_broken(result)},
         )
         return "done"
     except Exception as e:
@@ -282,6 +282,19 @@ def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
     for b in result.get("removed_still_called", []):
         where = ", ".join(f"[{_code(f'{u["path"]}:{u["line"]}')}]({u['url']})" for u in b["uses"][:5])
         out += ["", f"> ⚠️ **Likely broken:** {_code(b['name'])} was removed but is still called at {where}"]
+    for sc in result.get("signature_changes", []):
+        short = sc["name"].split(".")[-1]
+        sig = f"{_code(short + sc['old'])} → {_code(short + sc['new'])}"
+        for b in sc["broken_calls"][:10]:
+            where = f"[{_code(f'{b["path"]}:{b["line"]}')}]({b['url']})"
+            out += [
+                "",
+                # the reason is our text around Python identifiers, so it's safe as plain Markdown
+                f"> ⚠️ **Likely broken call:** {where} in {_code(b['caller'])} {b['reason']}; signature {sig}",
+            ]
+        if not sc["broken_calls"]:
+            note = sc["skipped"] or f"all {sc['checked_calls']} checked calls still fit"
+            out += ["", f"Signature changed: {sig} ({_code(note)})"]
 
     code = [c for c in result["changed"] if not c["is_test"]]
     tests_changed = [c for c in result["changed"] if c["is_test"]]

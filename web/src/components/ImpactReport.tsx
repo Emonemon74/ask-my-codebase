@@ -57,6 +57,41 @@ export function ImpactReport({ r }: { r: ImpactResult }) {
             ))}
           </p>
         ))}
+        {(r.signature_changes ?? []).map((sc) => {
+          const short = sc.name.split(".").pop();
+          return (
+            <div
+              key={sc.path + sc.name}
+              className={`mt-3 rounded-lg border p-3 text-sm ${sc.broken_calls.length ? "border-danger/40 bg-danger/5" : "border-line"}`}
+            >
+              <p>
+                <strong className={sc.broken_calls.length ? "text-danger" : ""}>Signature changed:</strong>{" "}
+                <code className="font-mono">
+                  {short}
+                  {sc.old}
+                </code>{" "}
+                →{" "}
+                <code className="font-mono">
+                  {short}
+                  {sc.new}
+                </code>
+                {sc.changes.length > 0 && <span className="text-muted"> · {sc.changes.join("; ")}</span>}
+              </p>
+              {sc.broken_calls.map((b) => (
+                <p key={b.path + b.line} className="mt-1">
+                  <strong className="text-danger">Likely broken call:</strong>{" "}
+                  <a href={b.url} target="_blank" rel="noopener" className="font-mono text-accent">
+                    {b.path}:{b.line}
+                  </a>{" "}
+                  in <code className="font-mono">{b.caller}</code>: {b.reason}
+                </p>
+              ))}
+              {!sc.broken_calls.length && (
+                <p className="mt-1 text-xs text-muted">{sc.skipped ?? `All ${sc.checked_calls} checked calls still fit.`}</p>
+              )}
+            </div>
+          );
+        })}
         {r.review && (
           <div className="mt-4 border-t border-line pt-4">
             <Markdown text={r.review} />

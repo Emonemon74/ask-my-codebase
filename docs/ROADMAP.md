@@ -253,6 +253,11 @@ and the README reports the extra latency and tokens it costs.
 
 Phase 3 answers "which callers and tests are affected". v2 targets the changes most likely to *break* callers.
 
+### 7.0 Signature changes ✅
+Done Dec 3, 2026 (`amc/signatures.py`): calls that no longer fit a changed Python signature, measured on real history
+(0 alerts on 1,013 calls in merged commits; forgot-the-callers replay 9/9 precision, 9/11 recall). See
+[`eval/README.md`](../eval/README.md#signature-change-detection-dec-3-2026).
+
 ### 7.1 Removed and renamed definitions ✅
 - Detect deleted definitions in every supported style, not just `def`/`function`: Go methods `func (r *T) Name(`,
   JS arrow and assigned functions (`const f = () =>`, `res.json = function`), Rust `pub fn`, Kotlin `fun`, Java/C# methods.

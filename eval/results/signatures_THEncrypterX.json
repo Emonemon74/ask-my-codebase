@@ -1,0 +1,488 @@
+{
+ "url": "https://github.com/Emonemon74/THEncrypterX",
+ "commits": 36,
+ "rows": [
+  {
+   "commit": "0e37fe3f936e9de4b6a674db4f83907829da6903",
+   "subject": "feat: advanced benchmark system - CPU utilization + chunk-size option (roadmap Step 11)",
+   "signature_changes": [
+    {
+     "name": "benchmark",
+     "path": "app/cli.py",
+     "start": 397,
+     "old": "(size_mb=\u2026, workers=\u2026, aead=\u2026, runs=\u2026)",
+     "new": "(size_mb=\u2026, chunk_size=\u2026, workers=\u2026, aead=\u2026, runs=\u2026)",
+     "changes": [
+      "added optional parameter `chunk_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "benchmark",
+     "breaking": false,
+     "old": "(size_mb=\u2026, workers=\u2026, aead=\u2026, runs=\u2026)",
+     "new": "(size_mb=\u2026, chunk_size=\u2026, workers=\u2026, aead=\u2026, runs=\u2026)",
+     "changes": [
+      "added optional parameter `chunk_size`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "1dc2605150baa8bcd48508b8b751661c2c0b9385",
+   "subject": "feat: key-file support (roadmap Step 9) - thencrypterx keygen / --key-file",
+   "signature_changes": [
+    {
+     "name": "encrypt",
+     "path": "app/cli.py",
+     "start": 131,
+     "old": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    },
+    {
+     "name": "decrypt",
+     "path": "app/cli.py",
+     "start": 205,
+     "old": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    },
+    {
+     "name": "verify",
+     "path": "app/cli.py",
+     "start": 268,
+     "old": "(input_file=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    },
+    {
+     "name": "decrypt_file",
+     "path": "app/files/decrypt.py",
+     "start": 173,
+     "old": "(input_path, output_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, output_path, password=\u2026, *, key=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 58,
+     "skipped": null
+    },
+    {
+     "name": "encrypt_file",
+     "path": "app/files/encrypt.py",
+     "start": 169,
+     "old": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, output_path, password=\u2026, *, key=\u2026, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 54,
+     "skipped": null
+    },
+    {
+     "name": "verify_file",
+     "path": "app/files/verify.py",
+     "start": 68,
+     "old": "(input_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, password=\u2026, *, key=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 21,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "encrypt",
+     "breaking": false,
+     "old": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "decrypt",
+     "breaking": false,
+     "old": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "verify",
+     "breaking": false,
+     "old": "(input_file=\u2026, workers=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, workers=\u2026, password_file=\u2026, key_file=\u2026)",
+     "changes": [
+      "added optional parameter `key_file`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "decrypt_file",
+     "breaking": false,
+     "old": "(input_path, output_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, output_path, password=\u2026, *, key=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "skipped": null,
+     "checked": 54,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "encrypt_file",
+     "breaking": false,
+     "old": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, output_path, password=\u2026, *, key=\u2026, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "skipped": null,
+     "checked": 44,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "verify_file",
+     "breaking": false,
+     "old": "(input_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "new": "(input_path, password=\u2026, *, key=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `key`"
+     ],
+     "skipped": null,
+     "checked": 20,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "fd316ba3c5added62ba6d8e030ca66d6226f6e40",
+   "subject": "feat: GUI polish - algorithm/chunk/worker selectors, throughput/ETA, close guard",
+   "signature_changes": [
+    {
+     "name": "MainWindow._selected_workers",
+     "path": "app/gui/main_window.py",
+     "start": 258,
+     "old": "(self, fraction)",
+     "new": "(self)",
+     "changes": [
+      "removed parameter `fraction`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "EncryptWorker.__init__",
+     "path": "app/gui/workers.py",
+     "start": 42,
+     "old": "(self, input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, parent=\u2026)",
+     "new": "(self, input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, workers=\u2026, parent=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "DecryptWorker.__init__",
+     "path": "app/gui/workers.py",
+     "start": 91,
+     "old": "(self, input_path, output_path, password, *, parent=\u2026)",
+     "new": "(self, input_path, output_path, password, *, workers=\u2026, parent=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "MainWindow._selected_workers",
+     "breaking": true,
+     "old": "(self, fraction)",
+     "new": "(self)",
+     "changes": [
+      "removed parameter `fraction`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "EncryptWorker.__init__",
+     "breaking": false,
+     "old": "(self, input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, parent=\u2026)",
+     "new": "(self, input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, workers=\u2026, parent=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "DecryptWorker.__init__",
+     "breaking": false,
+     "old": "(self, input_path, output_path, password, *, parent=\u2026)",
+     "new": "(self, input_path, output_path, password, *, workers=\u2026, parent=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "04c9ed33c4705e0150af9b883cadb4fd3a9076dc",
+   "subject": "fix: close TOCTOU race on decrypt's auto-derived output path",
+   "signature_changes": [
+    {
+     "name": "atomic_writer",
+     "path": "app/files/stream.py",
+     "start": 54,
+     "old": "(destination)",
+     "new": "(destination, *, must_not_exist=\u2026)",
+     "changes": [
+      "added optional parameter `must_not_exist`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "atomic_writer",
+     "breaking": false,
+     "old": "(destination)",
+     "new": "(destination, *, must_not_exist=\u2026)",
+     "changes": [
+      "added optional parameter `must_not_exist`"
+     ],
+     "skipped": "calls not checked: decorated with @contextlib.contextmanager, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "395262ba2572f5637f55e240d7be1f4fdf643bf8",
+   "subject": "feat: parallel chunk workers (--workers) for real multi-core speedup",
+   "signature_changes": [
+    {
+     "name": "encrypt",
+     "path": "app/cli.py",
+     "start": 101,
+     "old": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    },
+    {
+     "name": "decrypt",
+     "path": "app/cli.py",
+     "start": 163,
+     "old": "(input_file=\u2026, output=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature"
+    },
+    {
+     "name": "decrypt_file",
+     "path": "app/files/decrypt.py",
+     "start": 133,
+     "old": "(input_path, output_path, password, *, progress_cb=\u2026)",
+     "new": "(input_path, output_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 53,
+     "skipped": null
+    },
+    {
+     "name": "encrypt_file",
+     "path": "app/files/encrypt.py",
+     "start": 162,
+     "old": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026)",
+     "new": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 43,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "encrypt",
+     "breaking": false,
+     "old": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, aead=\u2026, chunk_size=\u2026, workers=\u2026, password_file=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "decrypt",
+     "breaking": false,
+     "old": "(input_file=\u2026, output=\u2026, password_file=\u2026)",
+     "new": "(input_file=\u2026, output=\u2026, workers=\u2026, password_file=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": "calls not checked: decorated with @app.command, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "decrypt_file",
+     "breaking": false,
+     "old": "(input_path, output_path, password, *, progress_cb=\u2026)",
+     "new": "(input_path, output_path, password, *, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": null,
+     "checked": 46,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "encrypt_file",
+     "breaking": false,
+     "old": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026)",
+     "new": "(input_path, output_path, password, *, aead_id=\u2026, chunk_size=\u2026, argon2_params=\u2026, progress_cb=\u2026, workers=\u2026)",
+     "changes": [
+      "added optional parameter `workers`"
+     ],
+     "skipped": null,
+     "checked": 36,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "a5c4ec7d841cadf0cadedb979d269557cfdf4e9e",
+   "subject": "feat(gui): background QThread workers with real progress and cancellation",
+   "signature_changes": [
+    {
+     "name": "MainWindow._on_progress_fraction",
+     "path": "app/gui/main_window.py",
+     "start": 174,
+     "old": "(self, progress)",
+     "new": "(self, fraction)",
+     "changes": [
+      "added required parameter `fraction`",
+      "removed parameter `progress`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "MainWindow._on_progress_fraction",
+     "breaking": true,
+     "old": "(self, progress)",
+     "new": "(self, fraction)",
+     "changes": [
+      "added required parameter `fraction`",
+      "removed parameter `progress`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

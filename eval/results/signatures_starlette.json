@@ -1,0 +1,1124 @@
+{
+ "url": "https://github.com/encode/starlette",
+ "commits": 400,
+ "rows": [
+  {
+   "commit": "c67ca4eeef171c679074f4ebc579ee5dbd657aa8",
+   "subject": "Add HTTP 103 Early Hints support (#3435)",
+   "signature_changes": [
+    {
+     "name": "_CachedRequest.__init__",
+     "path": "starlette/middleware/base.py",
+     "start": 28,
+     "old": "(self, scope, receive)",
+     "new": "(self, scope, receive, send)",
+     "changes": [
+      "added required parameter `send`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_CachedRequest.__init__",
+     "breaking": true,
+     "old": "(self, scope, receive)",
+     "new": "(self, scope, receive, send)",
+     "changes": [
+      "added required parameter `send`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "8feafc64083403ff7fb7872248b7165968c91561",
+   "subject": "Add provider parameters to OpenTelemetryMiddleware (#3520)",
+   "signature_changes": [
+    {
+     "name": "OpenTelemetryResponder.__init__",
+     "path": "starlette/middleware/opentelemetry.py",
+     "start": 53,
+     "old": "(self, app, excluded_urls)",
+     "new": "(self, app, excluded_urls, tracer_provider)",
+     "changes": [
+      "added required parameter `tracer_provider`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "OpenTelemetryResponder.__init__",
+     "breaking": true,
+     "old": "(self, app, excluded_urls)",
+     "new": "(self, app, excluded_urls, tracer_provider)",
+     "changes": [
+      "added required parameter `tracer_provider`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f04b676e07aaf46a92b6f378ad554cf9edc8fabd",
+   "subject": "Support `partitioned` in `Response.delete_cookie` (#3376)",
+   "signature_changes": [
+    {
+     "name": "Response.delete_cookie",
+     "path": "starlette/responses.py",
+     "start": 134,
+     "old": "(self, key, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026)",
+     "new": "(self, key, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026, partitioned=\u2026)",
+     "changes": [
+      "added optional parameter `partitioned`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 3,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Response.delete_cookie",
+     "breaking": false,
+     "old": "(self, key, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026)",
+     "new": "(self, key, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026, partitioned=\u2026)",
+     "changes": [
+      "added optional parameter `partitioned`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "04d7869c1ec3016fa11f58382a9ac7bc14b46662",
+   "subject": "Add `excluded_urls` to `OpenTelemetryMiddleware` (#3463)",
+   "signature_changes": [
+    {
+     "name": "OpenTelemetryMiddleware.__init__",
+     "path": "starlette/middleware/opentelemetry.py",
+     "start": 21,
+     "old": "(self, app)",
+     "new": "(self, app, *, excluded_urls=\u2026)",
+     "changes": [
+      "added optional parameter `excluded_urls`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "OpenTelemetryMiddleware.__init__",
+     "breaking": false,
+     "old": "(self, app)",
+     "new": "(self, app, *, excluded_urls=\u2026)",
+     "changes": [
+      "added optional parameter `excluded_urls`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "b5c7029eafeafc076c62855371beee8ccdb4a66d",
+   "subject": "Add minimal response dispatch benchmarks (#3448)",
+   "signature_changes": [
+    {
+     "name": "dispatch",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 40,
+     "old": "(app, scope)",
+     "new": "(runner, app, method, path)",
+     "changes": [
+      "added required parameter `runner`",
+      "added required parameter `method`",
+      "added required parameter `path`",
+      "removed parameter `scope`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_static_early",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 44,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_static_late",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 49,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_param_late",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 54,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_miss",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 59,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_method_not_allowed",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 64,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "test_routing_small_app",
+     "path": "benchmarks/routing_benchmark.py",
+     "start": 69,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "dispatch",
+     "breaking": true,
+     "old": "(app, scope)",
+     "new": "(runner, app, method, path)",
+     "changes": [
+      "added required parameter `runner`",
+      "added required parameter `method`",
+      "added required parameter `path`",
+      "removed parameter `scope`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_static_early",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_static_late",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_param_late",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_miss",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_method_not_allowed",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "test_routing_small_app",
+     "breaking": true,
+     "old": "(runner, benchmark)",
+     "new": "(asgi_runner, benchmark)",
+     "changes": [
+      "added required parameter `asgi_runner`",
+      "removed parameter `runner`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "38f8999a229610b36f39d11f67d80515a15c6330",
+   "subject": "Add `max_body_size` to `Starlette` and route classes (#3431)",
+   "signature_changes": [
+    {
+     "name": "Starlette.__init__",
+     "path": "starlette/applications.py",
+     "start": 23,
+     "old": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026)",
+     "new": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026, *, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 136,
+     "skipped": null
+    },
+    {
+     "name": "Route.__init__",
+     "path": "starlette/routing.py",
+     "start": 198,
+     "old": "(self, path, endpoint, *, methods=\u2026, name=\u2026, include_in_schema=\u2026, middleware=\u2026)",
+     "new": "(self, path, endpoint, *, methods=\u2026, name=\u2026, include_in_schema=\u2026, middleware=\u2026, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 146,
+     "skipped": null
+    },
+    {
+     "name": "Mount.__init__",
+     "path": "starlette/routing.py",
+     "start": 364,
+     "old": "(self, path, app=\u2026, routes=\u2026, name=\u2026, *, middleware=\u2026)",
+     "new": "(self, path, app=\u2026, routes=\u2026, name=\u2026, *, middleware=\u2026, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 45,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Starlette.__init__",
+     "breaking": false,
+     "old": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026)",
+     "new": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026, *, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "skipped": null,
+     "checked": 125,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Route.__init__",
+     "breaking": false,
+     "old": "(self, path, endpoint, *, methods=\u2026, name=\u2026, include_in_schema=\u2026, middleware=\u2026)",
+     "new": "(self, path, endpoint, *, methods=\u2026, name=\u2026, include_in_schema=\u2026, middleware=\u2026, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "skipped": null,
+     "checked": 133,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Mount.__init__",
+     "breaking": false,
+     "old": "(self, path, app=\u2026, routes=\u2026, name=\u2026, *, middleware=\u2026)",
+     "new": "(self, path, app=\u2026, routes=\u2026, name=\u2026, *, middleware=\u2026, max_body_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_body_size`"
+     ],
+     "skipped": null,
+     "checked": 44,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "99b7cc62e0c2cb8d24e5f546b7e34e17496c265e",
+   "subject": "Add `exclude_content_types` parameter to `GZipMiddleware` (#3418)",
+   "signature_changes": [
+    {
+     "name": "IdentityResponder.__init__",
+     "path": "starlette/middleware/gzip.py",
+     "start": 70,
+     "old": "(self, app, minimum_size)",
+     "new": "(self, app, minimum_size, *, exclude_content_types=\u2026)",
+     "changes": [
+      "added optional parameter `exclude_content_types`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "IdentityResponder.__init__",
+     "breaking": false,
+     "old": "(self, app, minimum_size)",
+     "new": "(self, app, minimum_size, *, exclude_content_types=\u2026)",
+     "changes": [
+      "added optional parameter `exclude_content_types`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "cb824a1c7d67924fc762bfc12359139892385b18",
+   "subject": "Offload large GZip compression (#3410)",
+   "signature_changes": [
+    {
+     "name": "GZipResponder.__init__",
+     "path": "starlette/middleware/gzip.py",
+     "start": 150,
+     "old": "(self, app, minimum_size, compresslevel=\u2026)",
+     "new": "(self, app, minimum_size, compresslevel=\u2026, *, thread_minimum_size)",
+     "changes": [
+      "added required parameter `thread_minimum_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "GZipResponder.__init__",
+     "breaking": true,
+     "old": "(self, app, minimum_size, compresslevel=\u2026)",
+     "new": "(self, app, minimum_size, compresslevel=\u2026, *, thread_minimum_size)",
+     "changes": [
+      "added required parameter `thread_minimum_size`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "2c614b910b95f1889d6d39d447ba7e5a6b8542a8",
+   "subject": "Drop deprecated `method` parameter from `FileResponse` (#3147)",
+   "signature_changes": [
+    {
+     "name": "FileResponse.__init__",
+     "path": "starlette/responses.py",
+     "start": 295,
+     "old": "(self, path, status_code=\u2026, headers=\u2026, media_type=\u2026, background=\u2026, filename=\u2026, stat_result=\u2026, method=\u2026, content_disposition_type=\u2026)",
+     "new": "(self, path, status_code=\u2026, headers=\u2026, media_type=\u2026, background=\u2026, filename=\u2026, stat_result=\u2026, content_disposition_type=\u2026)",
+     "changes": [
+      "removed parameter `method`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 15,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "FileResponse.__init__",
+     "breaking": true,
+     "old": "(self, path, status_code=\u2026, headers=\u2026, media_type=\u2026, background=\u2026, filename=\u2026, stat_result=\u2026, method=\u2026, content_disposition_type=\u2026)",
+     "new": "(self, path, status_code=\u2026, headers=\u2026, media_type=\u2026, background=\u2026, filename=\u2026, stat_result=\u2026, content_disposition_type=\u2026)",
+     "changes": [
+      "removed parameter `method`"
+     ],
+     "skipped": null,
+     "checked": 16,
+     "truth": [
+      [
+       "tests/test_responses.py",
+       340
+      ]
+     ],
+     "alerts": [
+      [
+       "tests/test_responses.py",
+       340
+      ]
+     ],
+     "reasons": {
+      "tests/test_responses.py:340": "passes keyword `method`, which the function no longer accepts"
+     }
+    }
+   ]
+  },
+  {
+   "commit": "96479daca2e4bd8157f68d914fd162aa94eff73a",
+   "subject": "Drop deprecation warnings on the templating module (#3118)",
+   "signature_changes": [
+    {
+     "name": "Jinja2Templates.__init__",
+     "path": "starlette/templating.py",
+     "start": 68,
+     "old": "(self, directory=\u2026, *, context_processors=\u2026, env=\u2026, **env_options)",
+     "new": "(self, directory=\u2026, *, context_processors=\u2026, env=\u2026)",
+     "changes": [
+      "no longer accepts any extra keyword arguments"
+     ],
+     "broken_calls": [],
+     "checked_calls": 8,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Jinja2Templates.__init__",
+     "breaking": true,
+     "old": "(self, directory=\u2026, *, context_processors=\u2026, env=\u2026, **env_options)",
+     "new": "(self, directory=\u2026, *, context_processors=\u2026, env=\u2026)",
+     "changes": [
+      "no longer accepts any extra keyword arguments"
+     ],
+     "skipped": null,
+     "checked": 20,
+     "truth": [
+      [
+       "tests/test_templates.py",
+       135
+      ],
+      [
+       "tests/test_templates.py",
+       171
+      ],
+      [
+       "tests/test_templates.py",
+       179
+      ],
+      [
+       "tests/test_templates.py",
+       208
+      ],
+      [
+       "tests/test_templates.py",
+       226
+      ],
+      [
+       "tests/test_templates.py",
+       243
+      ],
+      [
+       "tests/test_templates.py",
+       256
+      ],
+      [
+       "tests/test_templates.py",
+       288
+      ],
+      [
+       "tests/test_templates.py",
+       308
+      ],
+      [
+       "tests/test_templates.py",
+       329
+      ],
+      [
+       "tests/test_templates.py",
+       352
+      ],
+      [
+       "tests/test_templates.py",
+       377
+      ],
+      [
+       "tests/test_templates.py",
+       408
+      ]
+     ],
+     "alerts": [
+      [
+       "tests/test_templates.py",
+       171
+      ]
+     ],
+     "reasons": {
+      "tests/test_templates.py:171": "passes keyword `autoescape`, which the function no longer accepts"
+     }
+    }
+   ]
+  },
+  {
+   "commit": "f99e11f1f56776f3340338aa26bd4f38792a344f",
+   "subject": "Drop main deprecation warnings around applications/routing (#3117)",
+   "signature_changes": [
+    {
+     "name": "Starlette.__init__",
+     "path": "starlette/applications.py",
+     "start": 22,
+     "old": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, on_startup=\u2026, on_shutdown=\u2026, lifespan=\u2026)",
+     "new": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026)",
+     "changes": [
+      "removed parameter `on_startup`",
+      "removed parameter `on_shutdown`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 125,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Starlette.__init__",
+     "breaking": true,
+     "old": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, on_startup=\u2026, on_shutdown=\u2026, lifespan=\u2026)",
+     "new": "(self, debug=\u2026, routes=\u2026, middleware=\u2026, exception_handlers=\u2026, lifespan=\u2026)",
+     "changes": [
+      "removed parameter `on_startup`",
+      "removed parameter `on_shutdown`"
+     ],
+     "skipped": null,
+     "checked": 127,
+     "truth": [
+      [
+       "starlette/routing.py",
+       817
+      ],
+      [
+       "starlette/routing.py",
+       843
+      ],
+      [
+       "tests/test_applications.py",
+       390
+      ],
+      [
+       "tests/test_applications.py",
+       480
+      ],
+      [
+       "tests/test_testclient.py",
+       172
+      ]
+     ],
+     "alerts": [
+      [
+       "tests/test_applications.py",
+       390
+      ],
+      [
+       "tests/test_testclient.py",
+       172
+      ]
+     ],
+     "reasons": {
+      "tests/test_testclient.py:172": "passes keyword `on_startup`, which the function no longer accepts",
+      "tests/test_applications.py:390": "passes keyword `on_startup`, which the function no longer accepts"
+     }
+    }
+   ]
+  },
+  {
+   "commit": "49d4de92867cb38a781069701ad57cecab4a1a36",
+   "subject": "Add `allow_private_network` in `CORSMiddleware` (#3065)",
+   "signature_changes": [
+    {
+     "name": "CORSMiddleware.__init__",
+     "path": "starlette/middleware/cors.py",
+     "start": 16,
+     "old": "(self, app, allow_origins=\u2026, allow_methods=\u2026, allow_headers=\u2026, allow_credentials=\u2026, allow_origin_regex=\u2026, expose_headers=\u2026, max_age=\u2026)",
+     "new": "(self, app, allow_origins=\u2026, allow_methods=\u2026, allow_headers=\u2026, allow_credentials=\u2026, allow_origin_regex=\u2026, allow_private_network=\u2026, expose_headers=\u2026, max_age=\u2026)",
+     "changes": [
+      "added optional parameter `allow_private_network`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "CORSMiddleware.__init__",
+     "breaking": false,
+     "old": "(self, app, allow_origins=\u2026, allow_methods=\u2026, allow_headers=\u2026, allow_credentials=\u2026, allow_origin_regex=\u2026, expose_headers=\u2026, max_age=\u2026)",
+     "new": "(self, app, allow_origins=\u2026, allow_methods=\u2026, allow_headers=\u2026, allow_credentials=\u2026, allow_origin_regex=\u2026, allow_private_network=\u2026, expose_headers=\u2026, max_age=\u2026)",
+     "changes": [
+      "added optional parameter `allow_private_network`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "4ea6e22b489ec388d6004cfbca52dd5b147127c5",
+   "subject": "Merge commit from fork",
+   "signature_changes": [
+    {
+     "name": "FileResponse._parse_range_header",
+     "path": "starlette/responses.py",
+     "start": 454,
+     "old": "(http_range, file_size)",
+     "new": "(cls, http_range, file_size)",
+     "changes": [
+      "added required parameter `cls`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "FileResponse._parse_range_header",
+     "breaking": true,
+     "old": "(http_range, file_size)",
+     "new": "(cls, http_range, file_size)",
+     "changes": [
+      "added required parameter `cls`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "a59397db889e3a96c4f34b1406957a3b92e1e8b5",
+   "subject": "Set encodings when reading config files (#2996)",
+   "signature_changes": [
+    {
+     "name": "Config.__init__",
+     "path": "starlette/config.py",
+     "start": 50,
+     "old": "(self, env_file=\u2026, environ=\u2026, env_prefix=\u2026)",
+     "new": "(self, env_file=\u2026, environ=\u2026, env_prefix=\u2026, encoding=\u2026)",
+     "changes": [
+      "added optional parameter `encoding`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 7,
+     "skipped": null
+    },
+    {
+     "name": "Config._read_file",
+     "path": "starlette/config.py",
+     "start": 111,
+     "old": "(self, file_name)",
+     "new": "(self, file_name, encoding)",
+     "changes": [
+      "added required parameter `encoding`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Config.__init__",
+     "breaking": false,
+     "old": "(self, env_file=\u2026, environ=\u2026, env_prefix=\u2026)",
+     "new": "(self, env_file=\u2026, environ=\u2026, env_prefix=\u2026, encoding=\u2026)",
+     "changes": [
+      "added optional parameter `encoding`"
+     ],
+     "skipped": null,
+     "checked": 6,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Config._read_file",
+     "breaking": true,
+     "old": "(self, file_name)",
+     "new": "(self, file_name, encoding)",
+     "changes": [
+      "added required parameter `encoding`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "4acf1d1ca3e8aa767567cb4e6e12f093f066553b",
+   "subject": "feat: add partitioned attribute to cookie (#2501)",
+   "signature_changes": [
+    {
+     "name": "Response.set_cookie",
+     "path": "starlette/responses.py",
+     "start": 90,
+     "old": "(self, key, value=\u2026, max_age=\u2026, expires=\u2026, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026)",
+     "new": "(self, key, value=\u2026, max_age=\u2026, expires=\u2026, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026, partitioned=\u2026)",
+     "changes": [
+      "added optional parameter `partitioned`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 9,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Response.set_cookie",
+     "breaking": false,
+     "old": "(self, key, value=\u2026, max_age=\u2026, expires=\u2026, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026)",
+     "new": "(self, key, value=\u2026, max_age=\u2026, expires=\u2026, path=\u2026, domain=\u2026, secure=\u2026, httponly=\u2026, samesite=\u2026, partitioned=\u2026)",
+     "changes": [
+      "added optional parameter `partitioned`"
+     ],
+     "skipped": null,
+     "checked": 8,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "27b6f4c0e9ae613e4145797ad54f8036c6fb301c",
+   "subject": "collect errors more reliably from websocket test client (#2814)",
+   "signature_changes": [
+    {
+     "name": "WebSocketTestSession._run",
+     "path": "starlette/testclient.py",
+     "start": 136,
+     "old": "(self)",
+     "new": "(self, *, task_status)",
+     "changes": [
+      "added required parameter `task_status`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "WebSocketTestSession._run",
+     "breaking": true,
+     "old": "(self)",
+     "new": "(self, *, task_status)",
+     "changes": [
+      "added required parameter `task_status`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "20066626dbf785789c37b216e34b076284373038",
+   "subject": "Add `client` parameter to `TestClient` (#2810)",
+   "signature_changes": [
+    {
+     "name": "_TestClientTransport.__init__",
+     "path": "starlette/testclient.py",
+     "start": 230,
+     "old": "(self, app, portal_factory, raise_server_exceptions=\u2026, root_path=\u2026, *, app_state)",
+     "new": "(self, app, portal_factory, raise_server_exceptions=\u2026, root_path=\u2026, *, client, app_state)",
+     "changes": [
+      "added required parameter `client`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "TestClient.__init__",
+     "path": "starlette/testclient.py",
+     "start": 403,
+     "old": "(self, app, base_url=\u2026, raise_server_exceptions=\u2026, root_path=\u2026, backend=\u2026, backend_options=\u2026, cookies=\u2026, headers=\u2026, follow_redirects=\u2026)",
+     "new": "(self, app, base_url=\u2026, raise_server_exceptions=\u2026, root_path=\u2026, backend=\u2026, backend_options=\u2026, cookies=\u2026, headers=\u2026, follow_redirects=\u2026, client=\u2026)",
+     "changes": [
+      "added optional parameter `client`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_TestClientTransport.__init__",
+     "breaking": true,
+     "old": "(self, app, portal_factory, raise_server_exceptions=\u2026, root_path=\u2026, *, app_state)",
+     "new": "(self, app, portal_factory, raise_server_exceptions=\u2026, root_path=\u2026, *, client, app_state)",
+     "changes": [
+      "added required parameter `client`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "TestClient.__init__",
+     "breaking": false,
+     "old": "(self, app, base_url=\u2026, raise_server_exceptions=\u2026, root_path=\u2026, backend=\u2026, backend_options=\u2026, cookies=\u2026, headers=\u2026, follow_redirects=\u2026)",
+     "new": "(self, app, base_url=\u2026, raise_server_exceptions=\u2026, root_path=\u2026, backend=\u2026, backend_options=\u2026, cookies=\u2026, headers=\u2026, follow_redirects=\u2026, client=\u2026)",
+     "changes": [
+      "added optional parameter `client`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "cef7834e2b9eec9ec7bd1e00f9dacf7c3048c65e",
+   "subject": "Add `max_part_size` parameter to `MultiPartParser` (#2815)",
+   "signature_changes": [
+    {
+     "name": "Request._get_form",
+     "path": "starlette/requests.py",
+     "start": 252,
+     "old": "(self, *, max_files=\u2026, max_fields=\u2026)",
+     "new": "(self, *, max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    },
+    {
+     "name": "Request.form",
+     "path": "starlette/requests.py",
+     "start": 287,
+     "old": "(self, *, max_files=\u2026, max_fields=\u2026)",
+     "new": "(self, *, max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": null
+    },
+    {
+     "name": "make_app_max_parts",
+     "path": "tests/test_formparsers.py",
+     "start": 107,
+     "old": "(max_files=\u2026, max_fields=\u2026)",
+     "new": "(max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 7,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Request._get_form",
+     "breaking": false,
+     "old": "(self, *, max_files=\u2026, max_fields=\u2026)",
+     "new": "(self, *, max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "Request.form",
+     "breaking": false,
+     "old": "(self, *, max_files=\u2026, max_fields=\u2026)",
+     "new": "(self, *, max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "make_app_max_parts",
+     "breaking": false,
+     "old": "(max_files=\u2026, max_fields=\u2026)",
+     "new": "(max_files=\u2026, max_fields=\u2026, max_part_size=\u2026)",
+     "changes": [
+      "added optional parameter `max_part_size`"
+     ],
+     "skipped": null,
+     "checked": 7,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "ca1f45dc126f7b907a15df4dcbccf897da349d40",
+   "subject": "Use ETag from headers when parsing If-Range in FileResponse (#2761)",
+   "signature_changes": [
+    {
+     "name": "FileResponse._should_use_range",
+     "path": "starlette/responses.py",
+     "start": 441,
+     "old": "(cls, http_if_range, stat_result)",
+     "new": "(self, http_if_range)",
+     "changes": [
+      "added required parameter `self`",
+      "removed parameter `cls`",
+      "removed parameter `stat_result`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "FileResponse._should_use_range",
+     "breaking": true,
+     "old": "(cls, http_if_range, stat_result)",
+     "new": "(self, http_if_range)",
+     "changes": [
+      "added required parameter `self`",
+      "removed parameter `cls`",
+      "removed parameter `stat_result`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

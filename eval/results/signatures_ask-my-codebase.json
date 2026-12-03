@@ -1,0 +1,657 @@
+{
+ "url": "https://github.com/Emonemon74/ask-my-codebase",
+ "commits": 37,
+ "rows": [
+  {
+   "commit": "898356628d7a685222f8b4036fb044648089311d",
+   "subject": "Bot beta: public App with owner allowlist and daily limit; fix env-file comments becoming values",
+   "signature_changes": [
+    {
+     "name": "manifest",
+     "path": "amc/bot_setup.py",
+     "start": 32,
+     "old": "(name, webhook_url, homepage, redirect_url)",
+     "new": "(name, webhook_url, homepage, redirect_url, public=\u2026)",
+     "changes": [
+      "added optional parameter `public`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "manifest",
+     "breaking": false,
+     "old": "(name, webhook_url, homepage, redirect_url)",
+     "new": "(name, webhook_url, homepage, redirect_url, public=\u2026)",
+     "changes": [
+      "added optional parameter `public`"
+     ],
+     "skipped": null,
+     "checked": 3,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "d01a5fb7ab695f0de9563b726d3e4bf3fb58348b",
+   "subject": "Phase D: GitHub App PR bot (impact comment on every pull request) and one-click setup",
+   "signature_changes": [
+    {
+     "name": "fetch_pr",
+     "path": "amc/impact.py",
+     "start": 480,
+     "old": "(url)",
+     "new": "(url, use_cache=\u2026)",
+     "changes": [
+      "added optional parameter `use_cache`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 7,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "fetch_pr",
+     "breaking": false,
+     "old": "(url)",
+     "new": "(url, use_cache=\u2026)",
+     "changes": [
+      "added optional parameter `use_cache`"
+     ],
+     "skipped": null,
+     "checked": 6,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "42157ea2af278ce19362b803b7418677daa3c83c",
+   "subject": "Full verification pass: fix review findings, isolate the Postgres test database",
+   "signature_changes": [
+    {
+     "name": "own_conversation_id",
+     "path": "amc/history.py",
+     "start": 30,
+     "old": "(s, user_id, conversation_id, repo_id, slug, question)",
+     "new": "(s, user_id, conversation_id, repo_id)",
+     "changes": [
+      "removed parameter `slug`",
+      "removed parameter `question`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "own_conversation_id",
+     "breaking": true,
+     "old": "(s, user_id, conversation_id, repo_id, slug, question)",
+     "new": "(s, user_id, conversation_id, repo_id)",
+     "changes": [
+      "removed parameter `slug`",
+      "removed parameter `question`"
+     ],
+     "skipped": null,
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "559d3495b3abc077d52e2056b5c3c0a9f82f75a2",
+   "subject": "Phase B: Sign in with GitHub, saved history (Postgres/SQLite + Alembic), share links",
+   "signature_changes": [
+    {
+     "name": "change_impact",
+     "path": "amc/api.py",
+     "start": 169,
+     "old": "(body, request)",
+     "new": "(body, request, user=\u2026)",
+     "changes": [
+      "added optional parameter `user`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.post, which may change the signature"
+    },
+    {
+     "name": "ask_stream",
+     "path": "amc/api.py",
+     "start": 250,
+     "old": "(body, request)",
+     "new": "(body, request, user=\u2026)",
+     "changes": [
+      "added optional parameter `user`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.post, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "change_impact",
+     "breaking": false,
+     "old": "(body, request)",
+     "new": "(body, request, user=\u2026)",
+     "changes": [
+      "added optional parameter `user`"
+     ],
+     "skipped": "calls not checked: decorated with @app.post, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "ask_stream",
+     "breaking": false,
+     "old": "(body, request)",
+     "new": "(body, request, user=\u2026)",
+     "changes": [
+      "added optional parameter `user`"
+     ],
+     "skipped": "calls not checked: decorated with @app.post, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "e02657aa1cac20eb411c04fd10d712a1f64bdea4",
+   "subject": "Fix LLD known issues 1, 3, 4, 5, 6, 8; flag removed functions that are still called",
+   "signature_changes": [
+    {
+     "name": "retrieve",
+     "path": "amc/retrieval.py",
+     "start": 25,
+     "old": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026)",
+     "new": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026, path_prefix=\u2026)",
+     "changes": [
+      "added optional parameter `path_prefix`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 7,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "retrieve",
+     "breaking": false,
+     "old": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026)",
+     "new": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026, path_prefix=\u2026)",
+     "changes": [
+      "added optional parameter `path_prefix`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f2bb7821a88b8baa58142d5f05f9eacaf5e5480c",
+   "subject": "Phase 4 results: retrieval experiments (baseline kept) and citation faithfulness",
+   "signature_changes": [
+    {
+     "name": "parse_json",
+     "path": "eval/run_faithfulness.py",
+     "start": 60,
+     "old": "(msgs, json_mode=\u2026, tries=\u2026, model=\u2026)",
+     "new": "(text)",
+     "changes": [
+      "added required parameter `text`",
+      "removed parameter `msgs`",
+      "removed parameter `json_mode`",
+      "removed parameter `tries`",
+      "removed parameter `model`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "parse_json",
+     "breaking": true,
+     "old": "(msgs, json_mode=\u2026, tries=\u2026, model=\u2026)",
+     "new": "(text)",
+     "changes": [
+      "added required parameter `text`",
+      "removed parameter `msgs`",
+      "removed parameter `json_mode`",
+      "removed parameter `tries`",
+      "removed parameter `model`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "acdaa3a0e127e4295a50cb791ecaf3f91baf7830",
+   "subject": "Fall back to other models when the main model is rate-limited",
+   "signature_changes": [
+    {
+     "name": "chat",
+     "path": "amc/llm.py",
+     "start": 109,
+     "old": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026, info=\u2026)",
+     "changes": [
+      "added optional parameter `info`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 11,
+     "skipped": null
+    },
+    {
+     "name": "stream_chat",
+     "path": "amc/llm.py",
+     "start": 173,
+     "old": "(msgs, max_tokens=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, info=\u2026)",
+     "changes": [
+      "added optional parameter `info`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "chat",
+     "breaking": false,
+     "old": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026, info=\u2026)",
+     "changes": [
+      "added optional parameter `info`"
+     ],
+     "skipped": null,
+     "checked": 7,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "stream_chat",
+     "breaking": false,
+     "old": "(msgs, max_tokens=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, info=\u2026)",
+     "changes": [
+      "added optional parameter `info`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "dde6fb56f700a492ff18f79ad75530e7ea754a6f",
+   "subject": "Click question set (31/34 kept); only retry rate limits; rewrite latency excludes pacing; judge model option",
+   "signature_changes": [
+    {
+     "name": "_pace",
+     "path": "amc/llm.py",
+     "start": 80,
+     "old": "(msgs, max_tokens)",
+     "new": "(msgs, max_tokens, model)",
+     "changes": [
+      "added required parameter `model`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    },
+    {
+     "name": "chat",
+     "path": "amc/llm.py",
+     "start": 90,
+     "old": "(msgs, max_tokens=\u2026, json_mode=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026)",
+     "changes": [
+      "added optional parameter `model`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 7,
+     "skipped": null
+    },
+    {
+     "name": "call",
+     "path": "eval/run_faithfulness.py",
+     "start": 60,
+     "old": "(msgs, json_mode=\u2026, tries=\u2026)",
+     "new": "(msgs, json_mode=\u2026, tries=\u2026, model=\u2026)",
+     "changes": [
+      "added optional parameter `model`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_pace",
+     "breaking": true,
+     "old": "(msgs, max_tokens)",
+     "new": "(msgs, max_tokens, model)",
+     "changes": [
+      "added required parameter `model`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "chat",
+     "breaking": false,
+     "old": "(msgs, max_tokens=\u2026, json_mode=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026, model=\u2026)",
+     "changes": [
+      "added optional parameter `model`"
+     ],
+     "skipped": null,
+     "checked": 7,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "call",
+     "breaking": false,
+     "old": "(msgs, json_mode=\u2026, tries=\u2026)",
+     "new": "(msgs, json_mode=\u2026, tries=\u2026, model=\u2026)",
+     "changes": [
+      "added optional parameter `model`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "b6cc14f4176dcfacafd9b921ba78d4e0d0c70bce",
+   "subject": "Reranker blend option and two more rerankers in the eval; load identifier questions",
+   "signature_changes": [
+    {
+     "name": "rerank",
+     "path": "amc/rerank.py",
+     "start": 26,
+     "old": "(question, hits, model, top_n)",
+     "new": "(question, hits, model, top_n, fuse=\u2026)",
+     "changes": [
+      "added optional parameter `fuse`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    },
+    {
+     "name": "retrieve",
+     "path": "amc/retrieval.py",
+     "start": 25,
+     "old": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, allow_llm=\u2026)",
+     "new": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026)",
+     "changes": [
+      "added optional parameter `rerank_fuse`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "rerank",
+     "breaking": false,
+     "old": "(question, hits, model, top_n)",
+     "new": "(question, hits, model, top_n, fuse=\u2026)",
+     "changes": [
+      "added optional parameter `fuse`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    },
+    {
+     "name": "retrieve",
+     "breaking": false,
+     "old": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, allow_llm=\u2026)",
+     "new": "(idx, question, k=\u2026, *, rewrite=\u2026, rerank_model=\u2026, rerank_top=\u2026, rerank_fuse=\u2026, allow_llm=\u2026)",
+     "changes": [
+      "added optional parameter `rerank_fuse`"
+     ],
+     "skipped": null,
+     "checked": 4,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "d36be01b5f51704632e9ec3225f5482346dcc88e",
+   "subject": "Phase 4 groundwork: shared retrieve(), query rewriting, cross-encoder reranking, multi-repo eval harness",
+   "signature_changes": [
+    {
+     "name": "gold_rank",
+     "path": "eval/run_eval.py",
+     "start": 76,
+     "old": "(results, path, symbol)",
+     "new": "(hits, gold)",
+     "changes": [
+      "added required parameter `hits`",
+      "added required parameter `gold`",
+      "removed parameter `results`",
+      "removed parameter `path`",
+      "removed parameter `symbol`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 4,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "gold_rank",
+     "breaking": true,
+     "old": "(results, path, symbol)",
+     "new": "(hits, gold)",
+     "changes": [
+      "added required parameter `hits`",
+      "added required parameter `gold`",
+      "removed parameter `results`",
+      "removed parameter `path`",
+      "removed parameter `symbol`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "07ea2cc9c8b53a664471fb80b9996d81c10b3f22",
+   "subject": "Harden for public use: unspoofable rate-limit IP, indexing queue, repo cap, cache versions",
+   "signature_changes": [
+    {
+     "name": "symbol",
+     "path": "amc/api.py",
+     "start": 122,
+     "old": "(rid, name, path=\u2026)",
+     "new": "(rid, name=\u2026, path=\u2026)",
+     "changes": [],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @app.get, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "symbol",
+     "breaking": false,
+     "old": "(rid, name, path=\u2026)",
+     "new": "(rid, name=\u2026, path=\u2026)",
+     "changes": [],
+     "skipped": "calls not checked: decorated with @app.get, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "a5fa8789a37883ec2ade303add477242320f86e3",
+   "subject": "Stream answers over Server-Sent Events",
+   "signature_changes": [
+    {
+     "name": "_prepare",
+     "path": "amc/api.py",
+     "start": 129,
+     "old": "(body, request)",
+     "new": "(body)",
+     "changes": [
+      "removed parameter `request`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "_prepare",
+     "breaking": true,
+     "old": "(body, request)",
+     "new": "(body)",
+     "changes": [
+      "removed parameter `request`"
+     ],
+     "skipped": null,
+     "checked": 2,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "f8aa49a6f37c25d3586e441ca8bdeaff5053c92d",
+   "subject": "Add call graph: who calls what, impact analysis, diagram, MCP who_calls",
+   "signature_changes": [
+    {
+     "name": "answer",
+     "path": "amc/llm.py",
+     "start": 56,
+     "old": "(question, hits, meta, history=\u2026)",
+     "new": "(question, hits, meta, history=\u2026, graph_facts=\u2026)",
+     "changes": [
+      "added optional parameter `graph_facts`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 1,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "answer",
+     "breaking": false,
+     "old": "(question, hits, meta, history=\u2026)",
+     "new": "(question, hits, meta, history=\u2026, graph_facts=\u2026)",
+     "changes": [
+      "added optional parameter `graph_facts`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  },
+  {
+   "commit": "18e11bd331184a94a87668f55db4789622f1963b",
+   "subject": "Add repo tour: facts-first overview with usage-ranked files, one AI call, path validation, caching",
+   "signature_changes": [
+    {
+     "name": "chat",
+     "path": "amc/llm.py",
+     "start": 38,
+     "old": "(question, hits, meta, history=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026)",
+     "changes": [
+      "added required parameter `msgs`",
+      "added optional parameter `max_tokens`",
+      "added optional parameter `json_mode`",
+      "removed parameter `question`",
+      "removed parameter `hits`",
+      "removed parameter `meta`",
+      "removed parameter `history`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 2,
+     "skipped": null
+    }
+   ],
+   "forgot": [
+    {
+     "name": "chat",
+     "breaking": true,
+     "old": "(question, hits, meta, history=\u2026)",
+     "new": "(msgs, max_tokens=\u2026, json_mode=\u2026)",
+     "changes": [
+      "added required parameter `msgs`",
+      "added optional parameter `max_tokens`",
+      "added optional parameter `json_mode`",
+      "removed parameter `question`",
+      "removed parameter `hits`",
+      "removed parameter `meta`",
+      "removed parameter `history`"
+     ],
+     "skipped": null,
+     "checked": 1,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

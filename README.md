@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 231](https://img.shields.io/badge/tests-231-brightgreen)
+![Tests: 255](https://img.shields.io/badge/tests-255-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -25,7 +25,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 | **Repo tour** | What the project does, its main parts, how it works, the 5 files to read first ([details](#repo-tour-explain-this-repo)) |
 | **Cited Q&A** | Hybrid search (FAISS + BM25) over code split by tree-sitter; the first words arrive in about 1.5 s and every claim links to the exact lines ([details](#streaming-answers)) |
 | **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
-| **PR impact** | Changed functions with risk, likely broken calls, affected callers, runnable tests, docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
+| **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, affected callers, runnable tests, docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
 | **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
 | **CLI** | `amc impact` before you push: affected code and tests for your local, uncommitted changes, offline ([details](#command-line-amc)) |
 | **MCP server** | `search_code`, `who_calls`, `change_impact` and more for Claude Code / Cursor ([details](#use-it-from-claude-code-mcp)) |
@@ -43,7 +43,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **231 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **255 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -166,6 +166,18 @@ Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_
 
 Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
 
+### Signature changes ("this call no longer fits")
+
+When a PR changes a Python function's parameters, every call to it is checked against the new ones: too many
+positional arguments, a required parameter not passed, or a keyword the function no longer takes → **likely broken
+call**, with file and line (and `amc impact` exits with code 3). Methods, `@staticmethod`, `@classmethod`,
+constructors (`Class(...)` → `__init__`) and `@overload`ed functions (checked against the real implementation) are
+handled; calls with `*args`/`**kwargs` splats and functions behind other decorators are skipped rather than guessed.
+
+Measured on real history ([details](eval/README.md#signature-change-detection-dec-3-2026)): **0 alerts on 1,013 calls**
+in merged commits of 6 projects; replaying the same commits as if the callers had been forgotten, **9 of 9 alerts
+were real breaks (precision 100%) and 9 of 11 real breaks were caught (recall 82%)**.
+
 ### Hand-checked on real merged PRs
 
 [`pallets/itsdangerous`](https://github.com/pallets/itsdangerous) PRs #406, #378, #377, #373, #371, each indexed at the PR's head commit. For every changed function I compared the files the tool says call it with a plain `git grep -w` of the code at that commit (imports, comments and the definition line excluded; generic names like `loads`/`sign` left out because text search can't tell them apart):
@@ -256,7 +268,7 @@ amc repos
 
 `amc impact` compares your working tree (uncommitted and unpushed changes) with the upstream branch, using only the
 code and the call graph: no network, no AI key, about 2 s on this repo. It exits with code **3** when the change
-removes a function that is still called, so it can guard a pre-push hook:
+removes a function that is still called or changes one so an existing call no longer fits, so it can guard a pre-push hook:
 
 ```bash
 printf '#!/bin/sh\namc impact || [ $? -ne 3 ]\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
@@ -383,7 +395,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 231 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 255 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

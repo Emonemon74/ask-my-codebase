@@ -92,6 +92,17 @@ export type ImpactResult = {
   deleted_files: string[];
   removed_definitions: string[];
   removed_still_called: { name: string; uses: { path: string; line: number; url: string }[] }[];
+  signature_changes?: {
+    name: string;
+    path: string;
+    start: number;
+    old: string;
+    new: string;
+    changes: string[];
+    checked_calls: number;
+    skipped: string | null;
+    broken_calls: { caller: string; path: string; line: number; reason: string; url: string }[];
+  }[];
   no_patch?: string[];
   review: string | null;
   notice: string | null;

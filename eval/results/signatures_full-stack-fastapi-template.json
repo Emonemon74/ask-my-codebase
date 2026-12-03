@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/fastapi/full-stack-fastapi-template",
+ "commits": 400,
+ "rows": [
+  {
+   "commit": "32ab6dd022cf46a2bc2f901f746d684078843969",
+   "subject": "\u267b\ufe0f Migrate to `DATABASE_URL` instead of separate variables (#2184)",
+   "signature_changes": [
+    {
+     "name": "Settings._use_psycopg_driver",
+     "path": "backend/app/core/config.py",
+     "start": 33,
+     "old": "(self)",
+     "new": "(cls, value)",
+     "changes": [
+      "added required parameter `cls`",
+      "added required parameter `value`",
+      "removed parameter `self`"
+     ],
+     "broken_calls": [],
+     "checked_calls": 0,
+     "skipped": "calls not checked: decorated with @field_validator, which may change the signature"
+    }
+   ],
+   "forgot": [
+    {
+     "name": "Settings._use_psycopg_driver",
+     "breaking": true,
+     "old": "(self)",
+     "new": "(cls, value)",
+     "changes": [
+      "added required parameter `cls`",
+      "added required parameter `value`",
+      "removed parameter `self`"
+     ],
+     "skipped": "calls not checked: decorated with @field_validator, which may change the signature",
+     "checked": 0,
+     "truth": [],
+     "alerts": [],
+     "reasons": {}
+    }
+   ]
+  }
+ ]
+}

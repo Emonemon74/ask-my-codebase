@@ -41,6 +41,12 @@ def new_share_token() -> str:
     return secrets.token_urlsafe(16)  # 128 bits: unguessable
 
 
+def _likely_broken(result: dict) -> int:
+    from .impact import likely_broken  # late import: impact pulls in the search stack
+
+    return likely_broken(result)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -141,7 +147,7 @@ class Review(Base):
             "changed": s.get("changed_symbols", 0),
             "affected": s.get("affected", 0),
             "tests": s.get("tests", 0),
-            "likely_broken": len(self.result.get("removed_still_called", [])),
+            "likely_broken": _likely_broken(self.result),
         }
 
 

@@ -1,0 +1,191 @@
+"""Replay real git history: run signature-change detection on every commit that changed a Python `def` line.
+
+    uv run python eval/signature_history.py https://github.com/pallets/click [--commits 400] [--out results/x.json]
+
+For each commit (parent -> commit) the repo's Python files at that commit are analysed exactly like `amc impact`
+does (call graph + diff, no embeddings). Merged commits on the main branch almost always work, so an alert here is
+usually a false alarm: every alert is printed with its code line so it can be judged by hand, and the totals give
+an upper bound on the false-alarm rate. Read-only: the repo is cloned into a temporary folder and nothing is run.
+"""
+
+import argparse
+import contextlib
+import io
+import json
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from amc import impact
+from amc.cli import LocalRepo
+from amc.fetch import wanted
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True).stdout.decode(
+        "utf-8", "replace"
+    )
+
+
+def git_bytes(repo: Path, *args: str) -> bytes:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True).stdout
+
+
+def python_files_at(repo: Path, commit: str) -> dict[str, str]:
+    """{path: text} for the commit's Python files (read from `git archive`, never checked out or run)."""
+    data = git_bytes(repo, "archive", "--format=tar", commit)
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        for m in tar.getmembers():
+            if m.isfile() and m.name.endswith(".py") and wanted(m.name, m.size):
+                fh = tar.extractfile(m)
+                if fh:
+                    with contextlib.suppress(UnicodeDecodeError):  # not UTF-8: skipped, like the indexer does
+                        files[m.name] = fh.read().decode("utf-8")
+    return files
+
+
+def write_tree(folder: Path, files: dict[str, str], meta: dict) -> LocalRepo:
+    for path, text in files.items():
+        f = folder / "files" / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    (folder / "meta.json").write_text(json.dumps(meta))
+    return LocalRepo(folder, meta)
+
+
+BREAKING = ("added required", "removed parameter", "no longer has a default", "no longer accepts", "`")
+HUNK_OLD = re.compile(r"^@@ -(\d+)")
+
+
+def removed_call_lines(diff: str, name: str) -> set[tuple[str, int]]:
+    """(path, line in the parent) of removed lines that call `name(`: the call sites the developer edited."""
+    out, path, old = set(), None, 0
+    call = re.compile(rf"(?<![\w.]){re.escape(name)}\s*\(|\.{re.escape(name)}\s*\(")
+    for line in diff.splitlines():
+        if line.startswith("--- a/"):
+            path = line[6:]
+        elif line.startswith("--- "):
+            path = None
+        elif m := HUNK_OLD.match(line):
+            old = int(m.group(1))
+        elif line.startswith("-") and not line.startswith("---"):
+            if path and call.search(line):
+                out.add((path, old))
+            old += 1
+        elif line.startswith(" "):
+            old += 1
+    return out
+
+
+def forgot_callers(repo: Path, commit: str, changes: list[dict], work: Path) -> list[dict]:
+    """What if the author had changed the function but forgotten the callers? Tree = the parent commit with only
+    the changed definitions' files taken from `commit`. The truth = call sites of each function that the real
+    commit edited in other files; alerts there are hits, alerts elsewhere are false alarms (or missed updates)."""
+    def_files = sorted({sc["path"] for sc in changes})
+    files = python_files_at(repo, f"{commit}^")
+    after = python_files_at(repo, commit)
+    for f in def_files:
+        if f in after:
+            files[f] = after[f]
+    diff = git(repo, "diff", "--no-color", "--no-ext-diff", f"{commit}^", commit, "--", *def_files)
+    meta = {"id": f"forgot__{commit[:12]}", "slug": "history/repo", "sha": commit}
+    result = impact.analyse(write_tree(work / f"forgot-{commit[:12]}", files, meta), diff)  # type: ignore[arg-type]
+    full = git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", f"{commit}^", commit, "--", "*.py")
+    out = []
+    for sc in result["signature_changes"]:
+        parts = sc["name"].split(".")
+        short = parts[-2] if parts[-1] == "__init__" and len(parts) > 1 else parts[-1]  # Class(...) calls __init__
+        # Only changes that can break an existing call make its edited call sites "must flag"; after e.g. an
+        # added optional parameter, edited calls are the author adopting it, not fixing a break.
+        breaking = any(c.startswith(BREAKING) for c in sc["changes"])
+        truth = {(p, ln) for p, ln in removed_call_lines(full, short) if p not in def_files} if breaking else set()
+        alerts = {(b["path"], b["line"]) for b in sc["broken_calls"]}
+        out.append({"name": sc["name"], "breaking": breaking, "old": sc["old"], "new": sc["new"], "changes": sc["changes"],
+                    "skipped": sc["skipped"], "checked": sc["checked_calls"], "truth": sorted(truth),
+                    "alerts": sorted(alerts), "reasons": {f"{b['path']}:{b['line']}": b["reason"]
+                                                          for b in sc["broken_calls"]}})  # fmt: skip
+    return out
+
+
+def analyse_commit(repo: Path, commit: str, work: Path) -> dict | None:
+    diff = git(repo, "diff", "--no-color", "--no-ext-diff", "-M", f"{commit}^", commit, "--", "*.py")
+    if not any(line[:1] in "+-" and line[1:].lstrip().startswith("def ") for line in diff.splitlines()):
+        return None
+    folder = work / commit[:12]
+    for path, text in python_files_at(repo, commit).items():
+        f = folder / "files" / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    meta = {"id": f"hist__{commit[:12]}", "slug": "history/repo", "sha": commit}
+    (folder / "meta.json").write_text(json.dumps(meta))
+    result = impact.analyse(LocalRepo(folder, meta), diff)  # type: ignore[arg-type]
+    return {"commit": commit, "subject": git(repo, "log", "-1", "--format=%s", commit).strip(),
+            "signature_changes": result["signature_changes"]}  # fmt: skip
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url")
+    ap.add_argument("--commits", type=int, default=400, help="how many first-parent commits of the default branch")
+    ap.add_argument("--out", help="write the full results as JSON")
+    ap.add_argument("--forgot-callers", action="store_true", help="also replay each change with callers not updated")
+    args = ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "repo"
+        subprocess.run(["git", "clone", "-q", args.url, str(repo)], check=True)
+        commits = git(repo, "rev-list", "--first-parent", "--no-merges", f"--max-count={args.commits}", "HEAD").split()
+        rows, t0 = [], time.time()
+        for c in commits:
+            try:
+                row = analyse_commit(repo, c, Path(tmp) / "work")
+            except subprocess.CalledProcessError:
+                continue  # e.g. the root commit has no parent
+            if row and row["signature_changes"]:
+                if args.forgot_callers:
+                    row["forgot"] = forgot_callers(repo, c, row["signature_changes"], Path(tmp) / "work")
+                rows.append(row)
+    changes = [sc for r in rows for sc in r["signature_changes"]]
+    checked = sum(sc["checked_calls"] for sc in changes)
+    alerts = [(r, sc, b) for r in rows for sc in r["signature_changes"] for b in sc["broken_calls"]]
+    print(f"{args.url}: {len(commits)} commits replayed in {time.time() - t0:.0f}s")
+    print(f"  signature changes: {len(changes)} in {len(rows)} commits; calls checked: {checked}; "
+          f"skipped (decorators): {sum(1 for sc in changes if sc['skipped'])}; alerts: {len(alerts)}")  # fmt: skip
+    for r, sc, b in alerts:
+        print(f"  ALERT {r['commit'][:9]} {r['subject'][:60]!r}")
+        print(f"        {sc['name']}{sc['old']} -> {sc['new']}  [{'; '.join(sc['changes'])}]")
+        print(f"        {b['path']}:{b['line']} in {b['caller']}: {b['reason']}")
+    if args.forgot_callers:
+        f = [x for r in rows for x in r.get("forgot", [])]
+        truth = sum(len(x["truth"]) for x in f)
+        alerts = sum(len(x["alerts"]) for x in f)
+        hits = sum(len(set(map(tuple, x["alerts"])) & set(map(tuple, x["truth"]))) for x in f)
+        print(
+            f"  forgot-callers replay: {alerts} alerts, {hits} at call sites the developer really edited; "
+            f"{truth} edited call sites in total"
+        )
+        for r in rows:
+            for x in r.get("forgot", []):
+                extra = sorted(set(map(tuple, x["alerts"])) - set(map(tuple, x["truth"])))
+                missed = sorted(set(map(tuple, x["truth"])) - set(map(tuple, x["alerts"])))
+                if extra or missed:
+                    print(
+                        f"  {r['commit'][:9]} {x['name']}{x['old']} -> {x['new']} [{'; '.join(x['changes'])}]"
+                        f"{' SKIPPED: ' + x['skipped'] if x['skipped'] else ''}"
+                    )
+                    for p, ln in extra:
+                        print(f"     alert not edited by the developer: {p}:{ln} ({x['reasons'][f'{p}:{ln}']})")
+                    for p, ln in missed:
+                        print(f"     edited call site not flagged: {p}:{ln}")
+    if args.out:
+        Path(args.out).write_text(json.dumps({"url": args.url, "commits": len(commits), "rows": rows}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

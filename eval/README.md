@@ -104,6 +104,51 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## Signature-change detection (Dec 3, 2026)
+
+`eval/signature_history.py` replays real history: every first-parent commit (up to 400) that changed a Python `def`
+line is analysed like `amc impact` does, reading files with `git archive` (nothing is checked out or run).
+
+**1. Merged commits (false alarms).** Merged code almost always works, so any alert here is suspect.
+
+| repo | commits | signature changes | calls checked | alerts |
+|---|---|---|---|---|
+| pallets/itsdangerous | 167 | 27 | 15 | 0 |
+| pallets/click | 400 | 73 | 188 | 0 |
+| encode/starlette | 400 | 31 | 516 | 0 |
+| fastapi/full-stack-fastapi-template | 400 | 1 | 0 | 0 |
+| Emonemon74/THEncrypterX | 36 | 16 | 233 | 0 |
+| this repo | 37 | 19 | 61 | 0 |
+| **total** | | **167** | **1,013** | **0** |
+
+**2. "Forgot the callers" (`--forgot-callers`).** For each of those commits, the changed function's file is taken
+from the commit and every other file from its parent, as if the author had changed the function and forgotten the
+callers. The call sites the real commit edited are the candidates; each was checked by hand:
+
+| | count |
+|---|---|
+| alerts | 9 (click 5, starlette 4) |
+| ... at a call the developer really had to fix | **9 (precision 100%)** |
+| real breaking call sites | 11 |
+| ... flagged | **9 (recall 82%)** |
+
+The 2 misses are click's `get_metavar` / `get_missing_message` gaining a required `ctx`, called as
+`self.param.type.get_missing_message(...)`: several classes define the method and the receiver's type is unknown, so
+the call graph leaves that call unlinked (by design: a wrong link is worse than a missing one). Every class's version
+changed the same way, so a future rule could flag it. The other 15 edited call sites were not breaks: 12
+`Jinja2Templates(directory=...)` calls that still fit (edited to add a type-checker comment), two `Starlette(...)`
+examples inside docstrings, and one `Starlette()` call edited for another reason.
+
+What the replay changed in the code: the first version checked only one call per caller (the call graph keeps one
+edge per caller/callee pair), skipped `@overload`ed functions entirely (now checked against the real
+implementation, which found one more break), and treated pytest test functions as callable. A new call-graph rule,
+`ClassName.method()` → that class's method, lets static/class methods and explicit `Class.method(obj, ...)` calls be
+checked. Small numbers (11 real breaks), so directional.
+
+```bash
+uv run python eval/signature_history.py https://github.com/pallets/click --commits 400 --forgot-callers
+```
+
 ## Reproduce
 
 ```bash
