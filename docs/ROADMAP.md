@@ -261,6 +261,10 @@ and the README reports the extra latency and tokens it costs.
 
 Phase 3 answers "which callers and tests are affected". v2 targets the changes most likely to *break* callers.
 
+### 7.0b "Tests to run" measured against coverage ✅
+Done Dec 3, 2026 (`eval/impact_coverage.py`): depth-3 recall/precision 66%/84% (THEncrypterX), 58%/52% (this repo),
+after two fixes the measurement found (special methods, HTTP routes). See eval/README.md.
+
 ### 7.0 Signature changes ✅
 Done Dec 3, 2026 (`amc/signatures.py`): calls that no longer fit a changed Python signature, measured on real history
 (0 alerts on 1,013 calls in merged commits; forgot-the-callers replay 9/9 precision, 9/11 recall). See

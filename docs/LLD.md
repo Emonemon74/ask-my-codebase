@@ -317,6 +317,16 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
 - **Data**: `bot_runs` (migration `da6daceed346`): installation, repo, PR, head commit, status, detail, comment id,
   summary; `GET /api/github/runs` lists non-skipped runs.
 
+## 10a2. Implicit callers and HTTP routes (`impact._implicit_callers`, `callgraph._route_edges`)
+
+- `affected_by` also follows, for a special method (`X.__init__`, `__enter__`, `__exit__`, `__call__`...), the
+  callers of its class `X` (same file): those methods run without being named.
+- Route edges (`how="route"`, graph `VERSION` 6): route declarations `@<obj>.<get|post|...|route|api_route>("/path")`
+  in Python files, with `<obj> = ...Router(prefix="...")` prefixes; each `{param}` matches one segment. In test files,
+  `.get/.post/...("/url")` (f-string `{expr}` -> one segment, query string dropped) links the innermost enclosing
+  definition to the handler when method and URL match exactly one route.
+- Measured with `eval/impact_coverage.py` (per-test coverage as ground truth); see eval/README.md.
+
 ## 10b2. Signature changes (`signatures.py`)
 
 - For each code-changed Python function/method (not tests: pytest fills their parameters): the old definition is

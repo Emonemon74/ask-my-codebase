@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 263](https://img.shields.io/badge/tests-263-brightgreen)
+![Tests: 266](https://img.shields.io/badge/tests-266-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -25,7 +25,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
 | **Repo tour** | What the project does, its main parts, how it works, the 5 files to read first ([details](#repo-tour-explain-this-repo)) |
 | **Cited Q&A** | Hybrid search (FAISS + BM25) over code split by tree-sitter; the first words arrive in about 1.5 s and every claim links to the exact lines ([details](#streaming-answers)) |
 | **Call graph** | Who calls any function and what it calls, as an interactive diagram; hand-checked 32/33 edges correct ([details](#call-graph-who-calls-this-what-breaks-if-i-change-it)) |
-| **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, affected callers, runnable tests, docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
+| **PR impact** | Changed functions with risk, calls broken by signature changes (precision 100% on real history), removed-but-still-called functions, affected callers, runnable tests (measured against coverage), docs-only detection ([details](#change-impact-what-will-this-pr-break-which-tests-should-i-run)) |
 | **PR bot** | GitHub App: one comment per PR, updated on every push; HMAC-verified webhooks, Redis workers ([details](#pr-bot-impact-comments-on-every-pull-request)) |
 | **CLI** | `amc impact` before you push: affected code and tests for your local, uncommitted changes, offline ([details](#command-line-amc)) |
 | **MCP server** | `search_code`, `who_calls`, `change_impact` and more for Claude Code / Cursor ([details](#use-it-from-claude-code-mcp)) |
@@ -45,7 +45,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **263 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **266 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -172,6 +172,16 @@ Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_
 ![PR review: changed functions with risk, affected callers, tests to run](docs/images/review-lists.jpg)
 
 Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
+
+### "Tests to run", measured against coverage
+
+The tests listed are compared with what really runs: the suite is run once with per-test coverage and, for every
+function, the tests that executed its body are the truth. At the default depth (3): **recall 66%, precision 84%** on
+THEncrypterX and **recall 58%, precision 52%** on this repo, selecting 10–12% of the suite. Measuring it found two
+blind spots that are now fixed: special methods (`Vault(...)`, `with Vault():` run `__init__`/`__exit__` without
+naming them) and HTTP routes (tests call `client.get("/api/...")`; URLs are now linked to `@app.get(...)` handlers),
+which halved the functions whose tests were all missed on this repo (40% → 22%). What's still missed is dynamic
+(runtime-swapped functions, CLI frameworks, Qt signals) ([details](eval/README.md#tests-to-run-against-coverage-ground-truth-dec-3-2026)).
 
 ### Signature changes ("this call no longer fits")
 
@@ -402,7 +412,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 263 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 266 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

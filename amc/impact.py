@@ -181,6 +181,18 @@ class Affected:
     confident: bool  # False when any link on the path is a guess ("ambiguous")
 
 
+def _implicit_callers(graph: CallGraph, node: Node) -> list:
+    """`__init__`, `__enter__`, `__call__`... run without being named: `Vault(...)`, `with Vault():`, `v()`. Their
+    real callers are the users of the class, which the graph links to the class node, so those edges count too.
+    (Measured: these methods were the largest group of fully missed tests in a library repo.)"""
+    parts = node.name.split(".")
+    if node.kind != "method" or len(parts) < 2 or not (parts[-1].startswith("__") and parts[-1].endswith("__")):
+        return []
+    cls = ".".join(parts[:-1])
+    owners = [n for n in graph.nodes if n.kind == "class" and n.name == cls and n.path == node.path]
+    return [e for o in owners for e in graph.callers_of.get(o.id, [])]
+
+
 def affected_by(graph: CallGraph, changed: list[Node], depth: int = 3) -> list[Affected]:
     """Breadth-first over callers; each node is reported once, at its shortest distance."""
     seen = {n.id for n in changed}
@@ -190,7 +202,7 @@ def affected_by(graph: CallGraph, changed: list[Node], depth: int = 3) -> list[A
         cur, d, via, ok = queue.popleft()
         if d >= depth:
             continue
-        for e in graph.callers_of.get(cur, []):
+        for e in graph.callers_of.get(cur, []) + _implicit_callers(graph, graph.nodes[cur]):
             if e.src in seen:
                 continue
             seen.add(e.src)

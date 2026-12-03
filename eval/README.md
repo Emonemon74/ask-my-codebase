@@ -104,6 +104,42 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## "Tests to run" against coverage ground truth (Dec 3, 2026)
+
+Until now the *tests to run* list was spot-checked, never measured. `eval/impact_coverage.py` measures it against
+what really happens: the test suite runs once with per-test coverage (`pytest --cov --cov-context=test`), so every
+line knows which tests executed it. For **every** function, the truth is the tests that ran at least one line of
+its body (not the `def` line, which runs at import), and the prediction is what `amc impact` lists if only that
+function changed. Run on two repos whose code may be executed here (this repo, and THEncrypterX), never third-party
+code.
+
+| repo, depth 3 | functions | recall | precision | functions with every test missed | suite selected |
+|---|---|---|---|---|---|
+| THEncrypterX (library + CLI + GUI) | 111 | 59% → **66%** | 84% → 84% | 50 → **40** | 12% |
+| this repo (web API + workers + CLI) | 262 | 42% → **58%** | 56% → 52% | 117 → **57** | 10% |
+
+(before → after the two rules below; recall keeps rising with depth: this repo 69% at depth 5, precision 47%.)
+
+What the misses were, and what changed:
+- **Special methods** (`__init__`, `__enter__`, `__exit__`, `__call__`...) run without being named: `Vault(...)`,
+  `with Vault():`. The call graph skips those names (every class has them), so their tests were missed entirely. Now
+  a change to one also follows the callers of its class.
+- **HTTP routes**: tests call handlers with `client.get("/api/repos/x/status")`, not by name. The call graph now
+  links a test-side URL to the one route declared as `@app.get("/api/repos/{rid}/status")` (method must match,
+  `APIRouter(prefix=...)` applied, an f-string's `{expr}` is one segment; Python decorators only, no unique match ->
+  no link). 65 links in this repo; the share of functions with every test missed fell from 40% to 22%.
+- **Still missed** (dynamic, so left alone): functions swapped in at runtime (`bot._start = bot.process_run`),
+  methods called on objects of unknown type (`graph.find`), code reached through `main()` (skipped as too common a
+  name), CLI frameworks dispatching by command name (Typer, argparse), Qt signals, and Express routes.
+
+Signature replay after these changes: still 0 alerts on merged history (starlette 516 calls, this repo 61,
+THEncrypterX 233).
+
+```bash
+COVERAGE_FILE=/tmp/amc.coverage uv run pytest --cov=amc --cov-context=test --cov-report=
+uv run python eval/impact_coverage.py --root . --coverage /tmp/amc.coverage --source amc/
+```
+
 ## Retrieval gate in CI (Dec 3, 2026)
 
 `eval/ci_gate.py` runs the dev questions of click, chi and itsdangerous (27 single-hop, 7 multi-hop with 14 gold

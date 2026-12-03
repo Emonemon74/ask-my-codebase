@@ -75,7 +75,7 @@ def _family(path: str) -> str:
 
 
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-VERSION = 5  # bump when resolution rules change, so cached graphs are rebuilt
+VERSION = 6  # bump when resolution rules change, so cached graphs are rebuilt
 
 
 @dataclass
@@ -425,6 +425,10 @@ class CallGraph:
                         seen.add((caller, t))
                         edges.append(Edge(caller, t, line, how))
         _resolve_inheritance(nodes, edges, seen, pending)
+        for caller, handler, line in _route_edges(files, nodes, spans):
+            if (caller, handler) not in seen:
+                seen.add((caller, handler))
+                edges.append(Edge(caller, handler, line, "route"))
         return cls(nodes, edges)
 
     def to_json(self) -> str:
@@ -486,6 +490,59 @@ class CallGraph:
                     out.append((self.nodes[e.src], d + 1))
                     q.append((e.src, d + 1))
         return out
+
+
+# ---- HTTP routes: tests call handlers by URL, not by name ------------------------------------------------------
+ROUTE_DECO = re.compile(
+    r"^[ \t]*@(\w+)\.(get|post|put|patch|delete|head|options|websocket|route|api_route)\(\s*[\"']([^\"']+)[\"']",
+    re.M,
+)
+ROUTER_PREFIX = re.compile(r"^[ \t]*(\w+)\s*=\s*\w*Router\([^)]*?prefix\s*=\s*[\"']([^\"']+)[\"']", re.M)
+URL_CALL = re.compile(r"\.(get|post|put|patch|delete|head|options|websocket_connect)\(\s*f?[\"'](/[^\"']*)[\"']")
+ANY_METHOD = {"route", "api_route"}
+
+
+def _route_pattern(template: str) -> re.Pattern:
+    """`/api/repos/{rid}/status` -> a regex where each {param} is one path segment."""
+    parts = re.split(r"(\{[^}]*\})", template.rstrip("/") or "/")
+    return re.compile("^" + "".join("[^/]+" if p.startswith("{") else re.escape(p) for p in parts) + "/?$")
+
+
+def _route_edges(files: dict[str, str], nodes: list[Node], spans: dict) -> list[tuple[int, int, int]]:
+    """(test caller, handler, line) for each test-side `client.get("/api/x")` whose URL and method match exactly one
+    route declared as `@app.get("/api/x")` / `@router.post(...)` (with `APIRouter(prefix=...)`). Python only.
+    An f-string's `{expr}` stands for one segment; a query string is ignored. No unique match -> no edge."""
+
+    def innermost(path: str, line: int) -> int | None:
+        inside = [s for s in spans.get(path, []) if s[0] <= line <= s[1]]
+        return min(inside, key=lambda s: s[1] - s[0])[2] if inside else None
+
+    routes: list[tuple[str, re.Pattern, int]] = []  # (method, pattern, handler id)
+    for path, src in files.items():
+        if not path.endswith(".py") or "route" not in src and "get(" not in src:
+            continue
+        prefixes = {m.group(1): m.group(2).rstrip("/") for m in ROUTER_PREFIX.finditer(src)}
+        for m in ROUTE_DECO.finditer(src):
+            line = src.count("\n", 0, m.start(1)) + 1  # from the name: `^\s*` may also have matched blank lines above
+            handler = innermost(path, line)
+            if handler is None or nodes[handler].kind not in ("function", "method"):
+                continue
+            method = "websocket_connect" if m.group(2) == "websocket" else m.group(2)
+            routes.append((method, _route_pattern(prefixes.get(m.group(1), "") + m.group(3)), handler))
+    if not routes:
+        return []
+    out = []
+    for path, src in files.items():
+        if not path.endswith(".py") or not TEST_PATH.search(path):
+            continue
+        for m in URL_CALL.finditer(src):
+            url = re.sub(r"\{[^}]*\}", "x", m.group(2).split("?")[0])  # f"/api/repos/{rid}" -> /api/repos/x
+            hits = {h for meth, pat, h in routes if (meth == m.group(1) or meth in ANY_METHOD) and pat.match(url)}
+            line = src.count("\n", 0, m.start()) + 1
+            caller = innermost(path, line)
+            if len(hits) == 1 and caller is not None:
+                out.append((caller, hits.pop(), line))
+    return out
 
 
 def get_graph(idx: RepoIndex) -> CallGraph:
