@@ -24,7 +24,7 @@ from urllib.parse import quote
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from . import githubapp, impact, metrics
+from . import githubapp, impact, metrics, signatures
 from .config import settings
 from .db import BotRun, now
 from .fetch import token_override
@@ -283,7 +283,7 @@ def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
         where = ", ".join(f"[{_code(f'{u["path"]}:{u["line"]}')}]({u['url']})" for u in b["uses"][:5])
         out += ["", f"> ⚠️ **Likely broken:** {_code(b['name'])} was removed but is still called at {where}"]
     for sc in result.get("signature_changes", []):
-        short = sc["name"].split(".")[-1]
+        short = signatures.call_name(sc["name"])
         sig = f"{_code(short + sc['old'])} → {_code(short + sc['new'])}"
         for b in sc["broken_calls"][:10]:
             where = f"[{_code(f'{b["path"]}:{b["line"]}')}]({b['url']})"

@@ -472,7 +472,7 @@ def likely_broken(result: dict) -> int:
 def _signature_lines(result: dict, prefix: str = "") -> list[str]:
     out = []
     for sc in result.get("signature_changes", []):
-        short = sc["name"].split(".")[-1]
+        short = signatures.call_name(sc["name"])
         out.append(
             f"{prefix}SIGNATURE CHANGED: {sc['name']} ({sc['path']}:{sc['start']}) "
             f"{short}{sc['old']} -> {short}{sc['new']}: {'; '.join(sc['changes']) or 'parameters changed'}"

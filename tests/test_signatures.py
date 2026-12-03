@@ -282,3 +282,14 @@ def test_an_edited_def_line_is_not_reported_as_removed(tmp_path, monkeypatch):
     assert result["removed_definitions"] == [] and "REMOVED" not in impact.format_text(result)
     gone = analyse(tmp_path / "2", monkeypatch, old, {"app/kdf.py": "", "app/use.py": old["app/use.py"]})
     assert gone["removed_definitions"] == ["derive_key"]  # really deleted: still reported
+
+
+def test_constructors_are_shown_by_class_name(tmp_path, monkeypatch):
+    old = {"app/vault.py": CLS, "app/use.py": CLS_USE}
+    new = {
+        "app/vault.py": CLS.replace("def __init__(self, key):", "def __init__(self, key, algo):"),
+        "app/use.py": CLS_USE,
+    }
+    text = impact.format_text(analyse(tmp_path, monkeypatch, old, new))
+    assert "Vault(self, key) -> Vault(self, key, algo)" in text and "__init__(self" not in text
+    assert signatures.call_name("Vault.seal") == "seal" and signatures.call_name("helper") == "helper"

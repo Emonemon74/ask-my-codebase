@@ -58,7 +58,9 @@ export function ImpactReport({ r }: { r: ImpactResult }) {
           </p>
         ))}
         {(r.signature_changes ?? []).map((sc) => {
-          const short = sc.name.split(".").pop();
+          const parts = sc.name.split(".");
+          // how it's called: a constructor shows as `Vault(...)`, not `__init__(...)`
+          const short = parts.at(-1) === "__init__" && parts.length > 1 ? parts.at(-2) : parts.at(-1);
           return (
             <div
               key={sc.path + sc.name}

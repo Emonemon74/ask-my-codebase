@@ -52,6 +52,12 @@ class Signature:
         return self.params == other.params
 
 
+def call_name(qualified: str) -> str:
+    """How the function is called: `Vault.seal` -> `seal`, but `Vault.__init__` -> `Vault` (a constructor)."""
+    parts = qualified.split(".")
+    return parts[-2] if parts[-1] == "__init__" and len(parts) > 1 else parts[-1]
+
+
 def parse_signature(def_src: str) -> Signature | None:
     """Parameters of the first function definition in `def_src` (decorators included), or None."""
     tree = _parser("python").parse(textwrap.dedent(def_src).encode("utf-8"))
