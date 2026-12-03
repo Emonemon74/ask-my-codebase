@@ -405,3 +405,26 @@ def test_set_webhook_url_patches_the_app_hook_with_the_app_jwt(env, monkeypatch)
     )
     with pytest.raises(githubapp.GitHubAppError):
         githubapp.set_webhook_url("https://x.example/api/github/webhook")
+
+
+def test_docs_only_comment_says_nothing_to_test():
+    result = {
+        "summary": {"changed_symbols": 1, "docs_only": 1, "affected": 0, "affected_confident": 0, "tests": 0},
+        "changed": [
+            {
+                "name": "generate_salt",
+                "path": "app/kdf.py",
+                "start": 84,
+                "url": "u",
+                "is_test": False,
+                "docs_only": True,
+                "risk": {"level": "none", "reasons": ["comments/docstrings/formatting only: same code"]},
+            },
+        ],
+        "affected": [],
+        "tests": [],
+        "removed_still_called": [],
+    }
+    body = bot.render_comment(result, "https://github.com/o/r/pull/1", SHA1)
+    assert "**1** function changed (1 docs only)" in body and "**0** tests to run" in body
+    assert "📝 docs only" in body and "nothing to test" in body and "No tests reach" not in body

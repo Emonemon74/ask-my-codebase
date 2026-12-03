@@ -264,14 +264,20 @@ def render_status(head_sha: str, message: str) -> str:
 RISK = {"high": "🔴 high", "medium": "🟠 medium", "low": "🟢 low", "none": "📝 docs only"}
 
 
+def _plural(n: int, word: str) -> str:
+    return word if n == 1 else word + "s"
+
+
 def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
     s = result["summary"]
     out = [
         MARKER,
         "### Ask My Codebase: change impact",
         "",
-        f"**{s['changed_symbols']}** functions changed · **{s['affected']}** could be affected "
-        f"({s['affected_confident']} high-confidence) · **{s['tests']}** tests to run · commit `{head_sha[:7]}`",
+        f"**{s['changed_symbols']}** {_plural(s['changed_symbols'], 'function')} changed"
+        + (f" ({s['docs_only']} docs only)" if s.get("docs_only") else "")
+        + f" · **{s['affected']}** could be affected ({s['affected_confident']} high-confidence)"
+        f" · **{s['tests']}** {_plural(s['tests'], 'test')} to run · commit `{head_sha[:7]}`",
     ]
     for b in result.get("removed_still_called", []):
         where = ", ".join(f"[{_code(f'{u["path"]}:{u["line"]}')}]({u['url']})" for u in b["uses"][:5])
@@ -318,6 +324,11 @@ def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
             "```",
             "",
             "</details>",
+        ]
+    elif result["changed"] and all(c.get("docs_only") for c in result["changed"]):
+        out += [
+            "",
+            "Only comments, docstrings or formatting changed: the code is the same, so there's nothing to test.",
         ]
     else:
         out += ["", "No tests reach these changes through the call graph."]
