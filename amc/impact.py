@@ -21,7 +21,7 @@ from pathlib import PurePosixPath
 
 import httpx
 
-from . import callgraph, llm
+from . import callgraph, docsonly, llm
 from .callgraph import SKIP_NAMES, CallGraph, Node
 from .fetch import FetchError, _headers
 from .index import RepoIndex
@@ -229,16 +229,43 @@ def test_id(node: Node) -> str:
     return node.path  # jest/vitest/junit: running the file is the reliable unit
 
 
+def runnable_id(node: Node) -> str:
+    """What to run for a node in a test file. A test runs by itself; a helper or fixture (`_encrypt`,
+    `signer`) isn't a test (pytest rejects `file::_encrypt`), so its class or whole file runs instead: the
+    tests that use it are in there, including fixture users the call graph can't see."""
+    fw = _framework(node.path)
+    parts = node.name.split(".")
+    if fw == "pytest" and node.kind != "module":
+        if parts[-1].startswith("test"):
+            return test_id(node)
+        if len(parts) > 1 and parts[0].startswith("Test"):
+            return f"{node.path}::{parts[0]}"
+        return node.path
+    if fw == "go" and not parts[-1].startswith(("Test", "Benchmark", "Fuzz", "Example")):
+        return f"go test ./{PurePosixPath(node.path).parent}"
+    return test_id(node)
+
+
+def _covered(test: str, ids: set[str]) -> bool:
+    """A test already included through its file or class (`a.py` covers `a.py::T::test_x`)."""
+    parts = test.split("::")
+    return any("::".join(parts[:k]) in ids for k in range(1, len(parts)))
+
+
 def tests_to_run(affected: list[Affected], changed: list[Node]) -> list[TestRef]:
     refs: dict[str, TestRef] = {}
     for n in changed:
         if n.is_test and n.kind != "class":
-            refs[test_id(n)] = TestRef(test_id(n), n.path, n.name, _framework(n.path), True)
+            rid = runnable_id(n)
+            refs[rid] = TestRef(rid, n.path, n.name, _framework(n.path), True)
     for a in affected:
         n = a.node
         if n.is_test and n.kind != "class":
-            refs.setdefault(test_id(n), TestRef(test_id(n), n.path, n.name, _framework(n.path), False))
-    return sorted(refs.values(), key=lambda t: (not t.direct, t.path, t.name))
+            rid = runnable_id(n)
+            refs.setdefault(rid, TestRef(rid, n.path, n.name, _framework(n.path), False))
+    ids = set(refs)
+    kept = [t for t in refs.values() if not _covered(t.id, ids)]
+    return sorted(kept, key=lambda t: (not t.direct, t.path, t.name))
 
 
 # ------------------------------------------------------------------ 5. risk signals
@@ -286,6 +313,14 @@ def risk_for(graph: CallGraph, idx: RepoIndex, node: Node, tests_reaching: set[i
     )
     level = "high" if score >= 4 else "medium" if score >= 2 else "low"
     return {"level": level, "reasons": reasons, "callers": len(real), "tested": not untested}
+
+
+DOCS_RISK = {
+    "level": "none",
+    "reasons": ["comments/docstrings/formatting only: same code"],
+    "callers": 0,
+    "tested": True,
+}
 
 
 # ------------------------------------------------------------------ removed but still called
@@ -341,12 +376,21 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
     graph = callgraph.get_graph(idx)
     info = parse_diff(diff_text)
     changed, module_only, unanalysed = changed_symbols(graph, info)
-    affected = affected_by(graph, changed, depth)
-    tests = tests_to_run(affected, changed)
+    # Definitions whose code is identical apart from comments/docstrings/layout can't change behaviour: they're
+    # listed, but nothing spreads from them (no callers "affected", no tests to run).
+    hunks = docsonly.file_hunks(diff_text)
+    docs = {
+        n.id
+        for n in changed
+        if n.path in hunks and docsonly.docs_only(n.path, idx.file_text(n.path), hunks[n.path], n.start, n.end)
+    }
+    code_changed = [n for n in changed if n.id not in docs]
+    affected = affected_by(graph, code_changed, depth)
+    tests = tests_to_run(affected, code_changed)
     # Which changed symbols does at least one test reach? Checked per symbol, because the shared walk above
     # reports each caller only once, under whichever changed symbol found it first.
     reached: set[int] = set()
-    for n in changed:
+    for n in code_changed:
         if any(a.node.is_test for a in affected_by(graph, [n], depth)):
             reached.add(n.id)
 
@@ -365,12 +409,20 @@ def analyse(idx: RepoIndex, diff_text: str, depth: int = 3) -> dict:
         "summary": {
             "files_changed": len(info.changed) + len(info.deleted_files),
             "changed_symbols": len(changed),
+            "docs_only": len(docs),
             "affected": sum(1 for a in affected if not a.node.is_test),
             "affected_confident": sum(1 for a in affected if not a.node.is_test and a.confident),
             "tests": len(tests),
             "depth": depth,
         },
-        "changed": [{**ref(n), "risk": risk_for(graph, idx, n, reached)} for n in changed],
+        "changed": [
+            {
+                **ref(n),
+                "docs_only": n.id in docs,
+                "risk": DOCS_RISK if n.id in docs else risk_for(graph, idx, n, reached),
+            }
+            for n in changed
+        ],
         "affected": [
             {**ref(a.node), "depth": a.depth, "via": a.via, "confident": a.confident}
             for a in affected
@@ -419,6 +471,11 @@ def _facts_for_ai(result: dict) -> str:
             for a in result["affected"][:25]
         )
     )
+    if s.get("docs_only"):
+        parts.append(
+            f"{s['docs_only']} of the changed functions/classes have identical code: only comments, docstrings or "
+            "formatting changed (risk=none). Their behaviour cannot change, so nothing is affected through them."
+        )
     parts.append("TESTS TO RUN:\n" + ("\n".join(f"- {t['id']}" for t in result["tests"][:20]) or "- none found"))
     if result["deleted_files"]:
         parts.append("DELETED FILES: " + ", ".join(result["deleted_files"][:10]))

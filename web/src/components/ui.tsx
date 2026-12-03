@@ -28,12 +28,13 @@ const riskStyle: Record<Risk["level"], string> = {
   high: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
   medium: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   low: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  none: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
 
 export function RiskBadge({ level }: { level: Risk["level"] }) {
   return (
     <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${riskStyle[level]}`}>
-      {level}
+      {level === "none" ? "docs only" : level}
     </span>
   );
 }

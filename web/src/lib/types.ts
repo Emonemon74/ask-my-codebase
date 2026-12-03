@@ -71,7 +71,7 @@ export type Tour = {
 
 export type Overview = { tour: Tour; dropped_paths: number; notice: string | null };
 
-export type Risk = { level: "high" | "medium" | "low"; reasons: string[]; callers: number; tested: boolean };
+export type Risk = { level: "high" | "medium" | "low" | "none"; reasons: string[]; callers: number; tested: boolean };
 
 export type TestRef = { id: string; path: string; name: string; framework: string; direct: boolean };
 

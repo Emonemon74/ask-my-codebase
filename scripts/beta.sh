@@ -2,7 +2,7 @@
 # Free public beta from this machine: production web + API + worker behind a Cloudflare quick tunnel.
 #
 #   scripts/beta.sh start    # prints the public https://….trycloudflare.com link
-#   scripts/beta.sh restart  # reload .env, same link
+#   scripts/beta.sh restart  # rebuild + reload code and .env, same link
 #   scripts/beta.sh status
 #   scripts/beta.sh stop     # takes the public link down (local Postgres/Redis keep running)
 #
@@ -34,6 +34,14 @@ wait_for() {  # url, seconds
   return 1
 }
 
+build_web() {
+  echo "· building the web app (production)…"
+  (cd web && npm run build >/dev/null 2>&1) || { echo "web build failed: run 'cd web && npm run build'" >&2; exit 1; }
+  rm -rf web/.next/standalone/.next/static web/.next/standalone/public
+  cp -R web/.next/static web/.next/standalone/.next/static
+  if [ -d web/public ]; then cp -R web/public web/.next/standalone/public; fi
+}
+
 start_app() {  # url: (re)start API, worker and web; the tunnel is left alone
   pkill -f "uvicorn amc.api:app --port $API_PORT" 2>/dev/null || true
   pkill -f "$ROOT/.venv/bin/amc-worker" 2>/dev/null || true
@@ -54,11 +62,7 @@ case "${1:-}" in
 start)
   stop_all
   docker compose up -d db redis >/dev/null
-  echo "· building the web app (production)…"
-  (cd web && npm run build >/dev/null 2>&1) || { echo "web build failed: run 'cd web && npm run build'" >&2; exit 1; }
-  rm -rf web/.next/standalone/.next/static web/.next/standalone/public
-  cp -R web/.next/static web/.next/standalone/.next/static
-  [ -d web/public ] && cp -R web/public web/.next/standalone/public
+  build_web
 
   echo "· opening the tunnel…"
   : >"$RUN/tunnel.log"
@@ -91,6 +95,7 @@ EOF
 restart)  # reload settings (e.g. after the bot setup wrote .env) and keep the same public link
   [ -f "$RUN/url" ] && pgrep -f "cloudflared tunnel --no-autoupdate --url http://127.0.0.1:$WEB_PORT" >/dev/null \
     || { echo "No tunnel running: use 'scripts/beta.sh start'." >&2; exit 1; }
+  build_web
   start_app "$(cat "$RUN/url")"
   echo "Restarted. Same link: $(cat "$RUN/url")"
   ;;

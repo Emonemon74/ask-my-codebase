@@ -261,7 +261,7 @@ def render_status(head_sha: str, message: str) -> str:
     return f"{MARKER}\n### Ask My Codebase: change impact\n\n{message}\n\n<sub>Commit `{head_sha[:7]}`</sub>"
 
 
-RISK = {"high": "🔴 high", "medium": "🟠 medium", "low": "🟢 low"}
+RISK = {"high": "🔴 high", "medium": "🟠 medium", "low": "🟢 low", "none": "📝 docs only"}
 
 
 def render_comment(result: dict, pr_url: str, head_sha: str) -> str:
