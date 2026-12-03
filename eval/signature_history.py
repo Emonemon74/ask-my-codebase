@@ -127,7 +127,8 @@ def analyse_commit(repo: Path, commit: str, work: Path) -> dict | None:
     (folder / "meta.json").write_text(json.dumps(meta))
     result = impact.analyse(LocalRepo(folder, meta), diff)  # type: ignore[arg-type]
     return {"commit": commit, "subject": git(repo, "log", "-1", "--format=%s", commit).strip(),
-            "signature_changes": result["signature_changes"]}  # fmt: skip
+            "signature_changes": result["signature_changes"],
+            "removed": result["removed_definitions"], "removed_still_called": result["removed_still_called"]}  # fmt: skip
 
 
 def main() -> None:
@@ -141,12 +142,14 @@ def main() -> None:
         repo = Path(tmp) / "repo"
         subprocess.run(["git", "clone", "-q", args.url, str(repo)], check=True)
         commits = git(repo, "rev-list", "--first-parent", "--no-merges", f"--max-count={args.commits}", "HEAD").split()
-        rows, t0 = [], time.time()
+        rows, removed_rows, t0 = [], [], time.time()
         for c in commits:
             try:
                 row = analyse_commit(repo, c, Path(tmp) / "work")
             except subprocess.CalledProcessError:
                 continue  # e.g. the root commit has no parent
+            if row and (row["removed_still_called"] or row["removed"]):
+                removed_rows.append(row)
             if row and row["signature_changes"]:
                 if args.forgot_callers:
                     row["forgot"] = forgot_callers(repo, c, row["signature_changes"], Path(tmp) / "work")
@@ -157,6 +160,12 @@ def main() -> None:
     print(f"{args.url}: {len(commits)} commits replayed in {time.time() - t0:.0f}s")
     print(f"  signature changes: {len(changes)} in {len(rows)} commits; calls checked: {checked}; "
           f"skipped (decorators): {sum(1 for sc in changes if sc['skipped'])}; alerts: {len(alerts)}")  # fmt: skip
+    still = [(r, x) for r in removed_rows for x in r["removed_still_called"]]
+    print(f"  removed definitions: {sum(len(r['removed']) for r in removed_rows)}; "
+          f"'removed but still called' alerts: {len(still)}")  # fmt: skip
+    for r, x in still:
+        print(f"  REMOVED-ALERT {r['commit'][:9]} {r['subject'][:60]!r}: {x['name']} still called at "
+              f"{', '.join(u['path'] + ':' + str(u['line']) for u in x['uses'][:3])}")  # fmt: skip
     for r, sc, b in alerts:
         print(f"  ALERT {r['commit'][:9]} {r['subject'][:60]!r}")
         print(f"        {sc['name']}{sc['old']} -> {sc['new']}  [{'; '.join(sc['changes'])}]")
