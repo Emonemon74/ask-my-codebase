@@ -82,6 +82,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "public_url", "https://amc.example")
     monkeypatch.setattr(settings, "redis_url", "")
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{tmp_path / 'app.db'}")
+    # the developer's .env may limit the bot (beta allowlist, daily cap); tests start from the defaults
+    monkeypatch.setattr(settings, "bot_allowed_owners", "")
+    monkeypatch.setattr(settings, "bot_daily_runs_per_owner", 30)
     db.engine.cache_clear()
     db._sessions.cache_clear()
     db.migrate()

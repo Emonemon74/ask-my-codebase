@@ -11,9 +11,11 @@ Nothing is posted anywhere else, and the secrets are never printed.
 
 import argparse
 import html
+import io
 import json
 import os
 import secrets
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -141,6 +143,8 @@ def make_handler(state: str, form_action: str, manifest_json: str, out_dir: Path
 
 
 def main() -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)  # show each step at once, even when output goes to a file
     ap = argparse.ArgumentParser(description="Create the Ask My Codebase PR bot as a GitHub App.")
     ap.add_argument("--webhook-url", required=True, help="public URL of /api/github/webhook")
     ap.add_argument(
