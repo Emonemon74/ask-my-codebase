@@ -52,12 +52,23 @@ DEF_PATTERNS = [
 ]
 
 
+# Keywords can't be definition names. `func if is_async(func) else ...` (a Python variable named `func`) matches the
+# Go pattern `func <name>`; found on starlette's history, where `if` was reported as a deleted function.
+KEYWORDS = set(
+    "if elif else for while return yield in not and or is await async with try except finally raise pass break "
+    "continue lambda import from as switch case default new delete typeof instanceof void var let const do go "
+    "defer select chan range true false none null nil self this".split()
+)
+
+
 def defined_name(line: str) -> str | None:
     """The name a line defines, if it starts a function/class/method in any supported style."""
     for pat in DEF_PATTERNS:
         m = pat.match(line)
         if m:
             name = m.group(1)
+            if name.lower() in KEYWORDS:
+                continue
             for prefix in ("module.exports.", "exports."):
                 if name.startswith(prefix):
                     name = name[len(prefix) :]
@@ -346,43 +357,82 @@ DOCS_RISK = {
 
 
 # ------------------------------------------------------------------ removed but still called
+SOURCE_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs",
+                   ".swift", ".c", ".cc", ".cpp", ".h")  # fmt: skip
+
+
+def _definition_patterns(name: str) -> re.Pattern:
+    """Every way the new code can still define `name` without the call graph seeing a node for it: a nested or
+    conditional `def`/`class`, an assignment (`get_buffer = None`, `__unicode__ = __str__`), an import or alias
+    (`from ._io import read_exact as _read_exact`: moved, kept under the old name), a parameter or loop variable
+    (`def run(callback): callback()`), and the JS/Go forms. Found on merged history: each of these made a
+    "removed but still called" alarm that was wrong."""
+    n = re.escape(name)
+    return re.compile(
+        "|".join(
+            [
+                rf"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+{n}\b",
+                rf"^[ \t]*(?:export[ \t]+)?(?:async[ \t]+)?(?:function|class|const|let|var)[ \t*]+{n}\b",
+                rf"^[ \t]*func[ \t]+(?:\([^)]*\)[ \t]*)?{n}\b",
+                rf"^[ \t]*{n}[ \t]*(?::[^=\n]*)?=(?!=)",  # name = ... / name: T = ...
+                rf"\bas[ \t]+{n}\b",  # import ... as name: an alias defines it
+                rf"\b(?:def|function|func)[ \t]+\w*[ \t]*\([^)]*\b{n}\b",  # a parameter of some function
+                rf"\bfor[ \t]+[^\n:]*\b{n}\b[^\n:]*\bin\b|\blambda\b[^:\n]*\b{n}\b",
+            ]
+        ),
+        re.M,
+    )
+
+
+PY_FROM_IMPORT = re.compile(r"^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)", re.M)
+JS_IMPORT = re.compile(r"\bimport\b([^;]*?)\bfrom[ \t]*[\"']([^\"']+)[\"']", re.S)
+
+
+def _imported_from_outside(name: str, texts: dict[str, str]) -> bool:
+    """`from anyio import open_file` / `import { x } from "lib"`: the name now comes from a library. An import
+    from one of the repo's own modules proves nothing (that module may be exactly where it was deleted)."""
+    stems = {PurePosixPath(p).stem for p in texts} | {PurePosixPath(p).parent.name for p in texts}
+    word = re.compile(rf"\b{re.escape(name)}\b")
+    for text in texts.values():
+        for m in PY_FROM_IMPORT.finditer(text):
+            module = m.group(1).lstrip(".")
+            if (
+                word.search(m.group(2))
+                and module
+                and module.split(".")[-1] not in stems
+                and not m.group(1).startswith(".")
+            ):
+                return True
+        for m in JS_IMPORT.finditer(text):
+            if word.search(m.group(1)) and not m.group(2).startswith("."):
+                return True
+    return False
+
+
 def still_called(idx: RepoIndex, graph: CallGraph, removed: list[str], limit: int = 10) -> list[dict]:
-    """A function deleted in this change that is NOT defined anywhere in the new code, yet the new code still
-    calls it: a likely break. Text search of the indexed (post-change) files; generic names are skipped."""
+    """A function deleted in this change that the new code does NOT define in any form, yet still calls: a likely
+    break. Text search of the indexed (post-change) files. Calls on another object (`client.options(...)`) are
+    left out: they may well be a library's method of the same name; `self.x(...)` / `this.x(...)` count."""
     defined = {n.name.split(".")[-1] for n in graph.nodes if n.kind != "module"}
     root = idx.folder / "files"
+    texts = {
+        str(f.relative_to(root)): f.read_text(errors="replace")
+        for f in sorted(root.rglob("*"))
+        if f.is_file() and f.suffix.lower() in SOURCE_SUFFIXES
+    }
     out = []
     for full in dict.fromkeys(removed):  # keep order, drop duplicates
         name = full.split(".")[-1]
-        if len(name) < 4 or name in SKIP_NAMES or name in defined:
-            continue  # too generic to search, or it still exists (moved/renamed in place)
-        call = re.compile(rf"(?<![\w.]){re.escape(name)}\s*\(|\.{re.escape(name)}\s*\(")
+        if len(name) < 4 or name in SKIP_NAMES or name in defined or (name.startswith("__") and name.endswith("__")):
+            continue  # too generic to search, special, or it still exists (moved/renamed in place)
+        still_defined = _definition_patterns(name)
+        if any(still_defined.search(t) for t in texts.values()) or _imported_from_outside(name, texts):
+            continue
+        call = re.compile(rf"(?<![\w.]){re.escape(name)}\s*\(|\b(?:self|cls|this)\.{re.escape(name)}\s*\(")
         uses = []
-        for f in sorted(root.rglob("*")):
-            if not f.is_file() or f.suffix.lower() not in (
-                ".py",
-                ".js",
-                ".jsx",
-                ".ts",
-                ".tsx",
-                ".mjs",
-                ".go",
-                ".rs",
-                ".java",
-                ".kt",
-                ".rb",
-                ".php",
-                ".cs",
-                ".swift",
-                ".c",
-                ".cc",
-                ".cpp",
-                ".h",
-            ):
-                continue
-            rel = str(f.relative_to(root))
-            for ln, text in enumerate(f.read_text(errors="replace").splitlines(), 1):
-                if call.search(text) and not defined_name(text) and not text.lstrip().startswith(("#", "//", "*")):
+        for rel, text in texts.items():
+            for ln, line in enumerate(text.splitlines(), 1):
+                if call.search(line) and not defined_name(line) and not line.lstrip().startswith(("#", "//", "*")):
                     uses.append({"path": rel, "line": ln, "url": blob_url(idx.meta, rel, ln, ln)})
                     if len(uses) >= limit:
                         break

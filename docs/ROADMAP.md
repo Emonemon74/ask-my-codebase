@@ -261,6 +261,10 @@ and the README reports the extra latency and tokens it costs.
 
 Phase 3 answers "which callers and tests are affected". v2 targets the changes most likely to *break* callers.
 
+### 7.0d "Removed but still called" fixed on real history ✅
+Done Dec 3, 2026: 22 false alarms on merged history → 1 alert, a real bug that shipped. Rename pairing (FEATURE_IDEAS
+#3) not built: the measured false alarms didn't need it.
+
 ### 7.0c Code health ✅
 Done Dec 3, 2026 (`amc/health.py`): unused code (every listed item hand-checked on 8 repos), hotspots, untested from
 coverage only (the static guess was wrong 74% of the time).

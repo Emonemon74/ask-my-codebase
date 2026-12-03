@@ -114,6 +114,51 @@ def forgot_callers(repo: Path, commit: str, changes: list[dict], work: Path) -> 
     return out
 
 
+def forgot_removed(repo: Path, commit: str, names: list[str], work: Path) -> dict:
+    """The same experiment for deletions: the files where functions were deleted come from `commit`, every other
+    file from its parent (callers not updated). Truth = call sites of a deleted name that the real commit edited in
+    other files; the "removed but still called" alerts should land there."""
+    full = git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", f"{commit}^", commit, "--", "*.py")
+    def_files, path = set(), None
+    pattern = re.compile(r"^-[ \t]*(?:async[ \t]+)?def[ \t]+(" + "|".join(map(re.escape, names)) + r")\b")
+    for line in full.splitlines():
+        if line.startswith("--- a/"):
+            path = line[6:]
+        elif path and pattern.match(line):
+            def_files.add(path)
+    files = python_files_at(repo, f"{commit}^")
+    after = python_files_at(repo, commit)
+    for f in def_files:
+        if f in after:
+            files[f] = after[f]
+        else:
+            files.pop(f, None)
+    diff = git(repo, "diff", "--no-color", "--no-ext-diff", f"{commit}^", commit, "--", *sorted(def_files))
+    meta = {"id": f"forgotrm__{commit[:12]}", "slug": "history/repo", "sha": commit}
+    result = impact.analyse(write_tree(work / f"forgotrm-{commit[:12]}", files, meta), diff)  # type: ignore[arg-type]
+    truth = {(p, ln) for n in names for p, ln in removed_call_lines(full, n.split(".")[-1]) if p not in def_files}
+    alerts = {(u["path"], u["line"]) for x in result["removed_still_called"] for u in x["uses"]}
+    # Per file: a moved function is fixed by editing the import line, not the call lines, so line-level truth
+    # misses those fixes. A file counts as "had to be fixed" if the commit edited a line mentioning a deleted name.
+    mention = re.compile(r"\b(" + "|".join(re.escape(n.split(".")[-1]) for n in names) + r")\b")
+    edited_files, path = set(), None
+    for line in full.splitlines():
+        if line.startswith("--- a/"):
+            path = line[6:]
+        elif (
+            path
+            and path not in def_files
+            and line.startswith("-")
+            and not line.startswith("---")
+            and mention.search(line)
+        ):
+            edited_files.add(path)
+    return {"names": names, "truth": sorted(truth), "alerts": sorted(alerts), "edited_files": sorted(edited_files),
+            "alert_files": sorted({p for p, _ in alerts}),
+            "alert_names": {f"{u['path']}:{u['line']}": x["name"] for x in result["removed_still_called"]
+                            for u in x["uses"]}}  # fmt: skip
+
+
 def analyse_commit(repo: Path, commit: str, work: Path) -> dict | None:
     diff = git(repo, "diff", "--no-color", "--no-ext-diff", "-M", f"{commit}^", commit, "--", "*.py")
     if not any(line[:1] in "+-" and line[1:].lstrip().startswith("def ") for line in diff.splitlines()):
@@ -149,6 +194,8 @@ def main() -> None:
             except subprocess.CalledProcessError:
                 continue  # e.g. the root commit has no parent
             if row and (row["removed_still_called"] or row["removed"]):
+                if args.forgot_callers and row["removed"]:
+                    row["forgot_removed"] = forgot_removed(repo, c, row["removed"], Path(tmp) / "work")
                 removed_rows.append(row)
             if row and row["signature_changes"]:
                 if args.forgot_callers:
@@ -163,6 +210,30 @@ def main() -> None:
     still = [(r, x) for r in removed_rows for x in r["removed_still_called"]]
     print(f"  removed definitions: {sum(len(r['removed']) for r in removed_rows)}; "
           f"'removed but still called' alerts: {len(still)}")  # fmt: skip
+    if args.forgot_callers:
+        fr = [(r, r["forgot_removed"]) for r in removed_rows if "forgot_removed" in r]
+        t = sum(len(x["truth"]) for _, x in fr)
+        a = sum(len(x["alerts"]) for _, x in fr)
+        h = sum(len(set(map(tuple, x["alerts"])) & set(map(tuple, x["truth"]))) for _, x in fr)
+        print(f"  forgot-callers (deletions): {a} alerts, {h} at call sites the developer edited; {t} edited sites")
+        af = sum(len(x["alert_files"]) for _, x in fr)
+        hf = sum(len(set(x["alert_files"]) & set(x["edited_files"])) for _, x in fr)
+        ef = sum(len(x["edited_files"]) for _, x in fr)
+        print(f"  per file: {af} files alerted, {hf} of them edited by the developer; {ef} files edited in total")
+        for r, x in fr:
+            for f in sorted(set(x["alert_files"]) - set(x["edited_files"])):
+                print(f"     {r['commit'][:9]} FILE alerted but not edited: {f} ({', '.join(x['names'])})")
+            for f in sorted(set(x["edited_files"]) - set(x["alert_files"])):
+                print(f"     {r['commit'][:9]} FILE edited but not alerted: {f} ({', '.join(x['names'])})")
+        for r, x in fr:
+            for p, ln in sorted(set(map(tuple, x["alerts"])) - set(map(tuple, x["truth"]))):
+                print(
+                    f"     {r['commit'][:9]} alert not edited by the developer: {p}:{ln} ({x['alert_names'][f'{p}:{ln}']})"
+                )
+            for p, ln in sorted(set(map(tuple, x["truth"])) - set(map(tuple, x["alerts"]))):
+                print(
+                    f"     {r['commit'][:9]} edited call site not flagged: {p}:{ln} (deleted: {', '.join(x['names'])})"
+                )
     for r, x in still:
         print(f"  REMOVED-ALERT {r['commit'][:9]} {r['subject'][:60]!r}: {x['name']} still called at "
               f"{', '.join(u['path'] + ':' + str(u['line']) for u in x['uses'][:3])}")  # fmt: skip

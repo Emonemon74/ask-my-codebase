@@ -327,6 +327,15 @@ Indexes: `callers_of[dst]`, `callees_of[src]`, `by_short[last name part] → ids
   definition to the handler when method and URL match exactly one route.
 - Measured with `eval/impact_coverage.py` (per-test coverage as ground truth); see eval/README.md.
 
+## 10a3. Removed but still called (`impact.still_called`)
+
+- For each deleted definition name (keywords like `if` are never names): skip generic/special names and names the
+  graph still has; then skip if the new code still defines it in any form (`_definition_patterns`: nested or
+  conditional `def`/`class`, JS `function/const/let/var/class`, Go `func`, assignment, `as name` alias, parameter,
+  `for`/`lambda` variable) or imports it from a library (`from <module not in the repo> import name`, JS non-relative
+  `import`). Uses: `name(` not preceded by `.`/word, or `self.name(` / `cls.name(` / `this.name(`; not comments or
+  definitions. Measured on merged history: 22 alerts → 1 (a real shipped bug); see eval/README.md.
+
 ## 10b2. Signature changes (`signatures.py`)
 
 - For each code-changed Python function/method (not tests: pytest fills their parameters): the old definition is

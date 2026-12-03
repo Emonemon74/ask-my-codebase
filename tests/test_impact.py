@@ -429,3 +429,8 @@ def test_removed_function_still_called_is_flagged(tmp_path, monkeypatch):
         ("app/user.py", 5)
     ]  # not the import, not the comment
     assert "LIKELY BROKEN: `legacy_hash`" in impact.format_text(out)
+
+
+def test_keywords_are_never_definition_names():
+    assert impact.defined_name("        func if is_async_callable(func) else partial(run, func)") is None
+    assert impact.defined_name("func (s nodes) Less(i, j int) bool {") == "Less"  # real Go still works

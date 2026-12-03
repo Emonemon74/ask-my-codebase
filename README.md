@@ -3,7 +3,7 @@
 [![CI](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml/badge.svg)](https://github.com/Emonemon74/ask-my-codebase/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests: 274](https://img.shields.io/badge/tests-274-brightgreen)
+![Tests: 282](https://img.shields.io/badge/tests-282-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 **Understand any GitHub codebase in minutes, and know what a pull request will break before you merge it.**
@@ -46,7 +46,7 @@ tests come from a call graph built with tree-sitter, never from the model, so th
   docs-only detection and runnable test ids.
 - **Production setup.** FastAPI + Next.js, Postgres with Alembic migrations, Redis/RQ workers with heartbeats,
   GitHub OAuth, per-IP rate limits that can't be faked through `X-Forwarded-For`, Prometheus + Grafana (17 panels),
-  Docker + Caddy, CI/CD to GHCR. **274 tests**, run on SQLite and Postgres.
+  Docker + Caddy, CI/CD to GHCR. **282 tests**, run on SQLite and Postgres.
 - **Security reviewed.** Downloaded code is never executed, archive tricks are refused, webhook signatures are
   checked in constant time, AI text is stripped of links and @mentions before it's posted, and the server refuses to
   start with a weak secret key.
@@ -173,6 +173,14 @@ Paste a GitHub pull request (or send a `git diff` to the API / MCP tool `change_
 ![PR review: changed functions with risk, affected callers, tests to run](docs/images/review-lists.jpg)
 
 Diff reading details that mattered: deleting a whole function marks nothing (it's gone) and is reported under "removed"; deleting lines *inside* a function marks that function; a replaced line isn't counted twice. A PR whose commit isn't indexed yet starts indexing (poll `/api/repos/{id}/status`, then call again); re-checking doesn't use up the index quota.
+
+### "Removed but still called", measured on real history
+
+When a PR deletes a function that the new code still calls, the review says *likely broken*. On merged history of
+5 projects this alert first fired 22 times, all wrong: the name was still defined as a nested function, inside an
+`if`, as an import alias after a move, as a parameter, or by a library. Now those count as defined, and the alert
+fired **once — on a real bug that shipped in click in 2015** (a commit importing from a module it forgot to add)
+([details](eval/README.md#removed-but-still-called-on-real-history-dec-3-2026)).
 
 ### "Tests to run", measured against coverage
 
@@ -414,7 +422,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ## Tests
 
 ```bash
-uv run pytest -q        # 274 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
+uv run pytest -q        # 282 tests, ~7 s, offline (GitHub, the LLM and the embedder are faked)
 ```
 
 CI runs them on Postgres as well. Covers the PR bot (signatures, redeliveries, one comment per PR, superseded

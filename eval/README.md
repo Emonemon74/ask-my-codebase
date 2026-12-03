@@ -104,6 +104,35 @@ was never the answering model. I checked 10 of 12 randomly sampled verdicts agai
 favours searches that match function-level wording; while warming the rewrite cache I printed baseline/rewrite
 test numbers once before the final run (no choice used them).
 
+## "Removed but still called" on real history (Dec 3, 2026)
+
+Before building rename/move detection (FEATURE_IDEAS #3), `signature_history.py` counted this alert on merged
+commits of 5 repos (itsdangerous, click, starlette, THEncrypterX, this repo). It fired **22 times, and all 22 were
+wrong** — but mostly not because of renames. The name was still defined in a form the call graph doesn't list: a
+function nested inside another (starlette `wrap`, click `_fetch`), a definition inside `if`/`try` or an assignment
+(click `get_buffer = None` plus a Windows-only `def`), an import alias after a move (THEncrypterX
+`from app.format._io import read_exact as _read_exact`), a parameter (`callback(ctx, value)`), a library function of
+the same name (`anyio.open_file`, httpx's `client.options`), or an alias (`__unicode__ = __str__`).
+
+Now a name counts as still defined in any of those forms (an import from one of the repo's own modules doesn't
+count: that module may be where it was deleted), and calls on other objects (`client.options(...)`) are ignored;
+`self.x(...)` still counts. Result on the same history: **22 alerts → 1, and that one is a real bug that shipped**:
+click `cf31c15` (2015) imports `_check_for_unicode_literals` from `._unicodefun`, a module the commit forgot to add;
+the next commit is "Added missing module".
+
+The "forgot the callers" replay (files where functions were deleted from the commit, everything else from its
+parent): 7 files alerted, 5 of them files the developer did edit; the other 2 are replay artifacts (a function
+moved out of the alerted file itself, and a file rename). Several real fixes are not alerted, because after the
+change the name still exists somewhere (precision was chosen over recall here). The replay also found that `if`
+was parsed as a deleted function (`func if cond else ...`: a Python variable named `func` matched the Go `func`
+pattern); keywords are no longer definition names.
+
+Rename *pairing* (old name → new name by body similarity) was not built: the measured false alarms didn't need it.
+
+```bash
+uv run python eval/signature_history.py https://github.com/pallets/click --commits 400 --forgot-callers
+```
+
 ## Code health: "unused" checked by hand (Dec 3, 2026)
 
 `amc/health.py` lists possibly unused code, hotspots (most callers) and, given coverage data, called functions no
